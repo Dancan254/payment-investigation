@@ -2,6 +2,16 @@
 
 A tenant-scoped backend for looking up accounts, investigating payments, and creating resilient support cases. Built as a small Spring Boot modular monolith with deterministic mock integrations and PostgreSQL-backed consistency.
 
+## Architecture
+
+### Component architecture
+
+![Component architecture showing the API client, Spring Boot security, controllers, services, integrations, persistence, and PostgreSQL](docs/images/component-architecture.svg)
+
+### Request and resilience flow
+
+![Request and resilience flow for payment investigations, idempotent support-case creation, and notification handling](docs/images/request-resilience-flow.svg)
+
 ## Technology
 
 - Java 17 and Spring Boot 3.5
@@ -232,78 +242,7 @@ curl "$BASE_URL/api/support-cases?page=0&size=20" \
 
 Pagination is zero-based, defaults to size 20, and is capped at 100. Cases are ordered by `createdAt DESC, id DESC` for deterministic ordering. Every query is tenant-scoped.
 
-## Architecture
-
-### Component architecture
-
-```mermaid
-flowchart LR
-    Client["API client<br/>Swagger • curl • voice adapter"]
-
-    subgraph App["Spring Boot modular monolith"]
-        direction LR
-        Security["Security<br/>Tenant principal"]
-        Controllers["REST controllers<br/>Validation + DTOs"]
-        Services["Business services<br/>Rules • eligibility • replay"]
-        Repositories["Spring Data JPA<br/>Tenant-scoped queries"]
-        Provider["PaymentProvider<br/>Deterministic mock"]
-        Notifier["CaseNotifier<br/>Synchronous mock"]
-
-        Security --> Controllers --> Services
-        Services --> Repositories
-        Services --> Provider
-        Services --> Notifier
-    end
-
-    Database[("PostgreSQL<br/>Accounts • investigations • cases<br/>UNIQUE tenant + idempotency key")]
-
-    Client --> Security
-    Repositories --> Database
-```
-
-### Request and resilience flow
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Client
-    participant API as API + security
-    participant Service as Business services
-    participant Provider as PaymentProvider
-    participant Database as PostgreSQL
-    participant Notifier as CaseNotifier
-
-    Client->>API: POST /api/payment-investigations
-    API->>Service: TenantId + account number + reference
-    Service->>Database: Find account by tenant + number
-    Service->>Provider: Look up tenant + account + reference
-    alt Provider answers
-        Provider-->>Service: Outcome + optional token
-        Service->>Database: Persist immutable investigation
-        Service-->>Client: 201 + guidance + eligible case type
-    else Provider unavailable
-        Provider--xService: Failure
-        Service-->>Client: 503 — no investigation persisted
-    end
-
-    Client->>API: POST /api/support-cases + Idempotency-Key
-    API->>Service: TenantId + key + request
-    Service->>Service: SHA-256 request fingerprint
-    Service->>Database: Find case by tenant + key
-    alt Existing key
-        Service-->>Client: 200 same body / 409 different body
-    else New key
-        Service->>Database: Insert eligible PENDING case and commit
-        Note over Service,Database: UNIQUE tenant + key resolves concurrent inserts
-        Service->>Notifier: Send committed case ID
-        alt Notification succeeds
-            Service->>Database: Mark SENT
-        else Notification fails
-            Service->>Database: Mark FAILED
-        end
-        Service-->>Client: 201 durable case
-    end
-```
+## Design details
 
 The application is one modular monolith organized by feature:
 
