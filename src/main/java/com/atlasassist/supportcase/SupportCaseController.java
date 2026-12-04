@@ -1,7 +1,6 @@
 package com.atlasassist.supportcase;
 
 import com.atlasassist.shared.security.TenantId;
-import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -40,8 +39,6 @@ public class SupportCaseController {
         this.supportCaseService = supportCaseService;
     }
 
-    @Operation(summary = "Create a support case", description = "Creates a case only for an eligible investigation. "
-            + "A matching replay returns 200; reusing the key with a different request returns 409.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Case created; notification is SENT or FAILED"),
             @ApiResponse(responseCode = "200", description = "Matching idempotent replay returned the existing case"),
@@ -65,7 +62,6 @@ public class SupportCaseController {
                 .body(result.response());
     }
 
-    @Operation(summary = "Get a support case", description = "Returns a case only when it belongs to the authenticated tenant.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Case found"),
             @ApiResponse(responseCode = "401", description = "Missing or invalid bearer token",
@@ -81,8 +77,6 @@ public class SupportCaseController {
         return supportCaseService.getCase(caseId, tenantId);
     }
 
-    @Operation(summary = "List support cases", description = "Returns only the authenticated tenant's cases, "
-            + "ordered by creation time and ID descending.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Page of support cases"),
             @ApiResponse(responseCode = "400", description = "Invalid pagination",

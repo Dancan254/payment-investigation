@@ -1,7 +1,6 @@
 package com.atlasassist.account;
 
 import com.atlasassist.shared.security.TenantId;
-import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -29,7 +28,6 @@ public class AccountController {
         this.accountService = accountService;
     }
 
-    @Operation(summary = "Look up an account", description = "Returns an account only when it belongs to the authenticated tenant.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Account found"),
             @ApiResponse(responseCode = "400", description = "Invalid account number",

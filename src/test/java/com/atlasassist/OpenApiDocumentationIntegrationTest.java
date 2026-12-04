@@ -25,7 +25,7 @@ class OpenApiDocumentationIntegrationTest extends BaseIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         JsonNode document = objectMapper.readTree(response);
 
-        assertThat(document.path("paths").findValues("summary")).hasSize(5);
+        assertThat(document.path("paths").findValues("operationId")).hasSize(5);
         assertThat(document.at("/components/securitySchemes/bearerAuth/scheme").asText()).isEqualTo("bearer");
         assertThat(document.at("/security/0/bearerAuth").isArray()).isTrue();
         assertThat(document.at("/components/schemas/CreatePaymentInvestigationRequest"
@@ -40,7 +40,7 @@ class OpenApiDocumentationIntegrationTest extends BaseIntegrationTest {
         assertThat(accountResponses.has("404")).isTrue();
 
         JsonNode investigationOperation = document.at("/paths/~1api~1payment-investigations/post");
-        assertThat(investigationOperation.path("summary").asText()).isNotBlank();
+        assertThat(investigationOperation.path("operationId").asText()).isNotBlank();
         assertThat(investigationOperation.path("responses").has("201")).isTrue();
         assertThat(investigationOperation.path("responses").has("503")).isTrue();
 
@@ -50,8 +50,8 @@ class OpenApiDocumentationIntegrationTest extends BaseIntegrationTest {
         assertThat(createCaseOperation.path("responses").has("409")).isTrue();
         assertThat(parameter(createCaseOperation, "Idempotency-Key").path("required").asBoolean()).isTrue();
 
-        assertThat(document.at("/paths/~1api~1support-cases~1{caseId}/get/summary").asText()).isNotBlank();
-        assertThat(document.at("/paths/~1api~1support-cases/get/summary").asText()).isNotBlank();
+        assertThat(document.at("/paths/~1api~1support-cases~1{caseId}/get/operationId").asText()).isNotBlank();
+        assertThat(document.at("/paths/~1api~1support-cases/get/operationId").asText()).isNotBlank();
     }
 
     private static JsonNode parameter(JsonNode operation, String name) {

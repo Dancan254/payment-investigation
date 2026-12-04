@@ -1,7 +1,6 @@
 package com.atlasassist.investigation;
 
 import com.atlasassist.shared.security.TenantId;
-import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -28,8 +27,6 @@ public class PaymentInvestigationController {
         this.investigationService = investigationService;
     }
 
-    @Operation(summary = "Investigate a payment", description = "Looks up the tenant's account, queries the mock provider, "
-            + "and persists the resulting outcome, guidance, token, and eligible case type.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Investigation created"),
             @ApiResponse(responseCode = "400", description = "Invalid request body",
