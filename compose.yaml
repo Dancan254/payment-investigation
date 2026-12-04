@@ -8,6 +8,9 @@ services:
       DATABASE_URL: jdbc:postgresql://postgres:5432/atlas_assist
       DATABASE_USERNAME: atlas
       DATABASE_PASSWORD: atlas
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-not-configured}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
     depends_on:
       postgres:
         condition: service_healthy

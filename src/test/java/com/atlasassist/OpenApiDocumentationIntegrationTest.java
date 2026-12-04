@@ -25,7 +25,7 @@ class OpenApiDocumentationIntegrationTest extends BaseIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         JsonNode document = objectMapper.readTree(response);
 
-        assertThat(document.path("paths").findValues("operationId")).hasSize(5);
+        assertThat(document.path("paths").findValues("operationId")).hasSize(6);
         assertThat(document.at("/components/securitySchemes/bearerAuth/scheme").asText()).isEqualTo("bearer");
         assertThat(document.at("/security/0/bearerAuth").isArray()).isTrue();
         assertThat(document.at("/components/schemas/CreatePaymentInvestigationRequest"

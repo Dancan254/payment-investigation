@@ -17,6 +17,7 @@ A tenant-scoped backend for looking up accounts, investigating payments, and cre
 - Java 17 and Spring Boot 3.5
 - Maven Wrapper
 - Spring Web, Validation, Data JPA, and Security
+- Spring AI 1.1 with DeepSeek's OpenAI-compatible API
 - PostgreSQL 17 and Flyway
 - SpringDoc OpenAPI / Swagger UI
 - JUnit 5, Testcontainers, and Docker Compose
@@ -30,6 +31,14 @@ A tenant-scoped backend for looking up accounts, investigating payments, and cre
 - No separate Maven installation is required
 
 ### Run everything in Docker
+
+The core API needs no AI credentials. To use the voice conversation endpoint, set your DeepSeek key in the shell first; Compose passes it to the application without storing it in the repository:
+
+```bash
+export DEEPSEEK_API_KEY="your-deepseek-api-key"
+```
+
+Then start the application and PostgreSQL:
 
 ```bash
 docker compose up --build -d
@@ -58,7 +67,7 @@ The override publishes PostgreSQL only on `127.0.0.1:15432`. Then start the appl
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-The local profile connects to `localhost:15432` automatically. Flyway creates the schema and seeds two demo accounts at startup. The application listens on `http://localhost:8080`.
+The local profile connects to `localhost:15432` automatically. Flyway creates the schema and seeds two demo accounts at startup. The application listens on `http://localhost:8080`. Set `DEEPSEEK_API_KEY` in the same shell before startup if you want to call the voice endpoint.
 
 To use a different host port, set `POSTGRES_PORT` for Compose and `DATABASE_URL` for the application to matching values.
 
@@ -116,6 +125,7 @@ The raw OpenAPI document is available at `http://localhost:8080/v3/api-docs`.
 | `POST /api/support-cases` | `201`; `200` on replay | `400`, `401`, `404`, `409` |
 | `GET /api/support-cases/{caseId}` | `200` | `401`, `404` |
 | `GET /api/support-cases?page=0&size=20` | `200` | `400`, `401` |
+| `POST /api/voice/conversations/{conversationId}/messages` | `200` | `400`, `401` |
 
 Errors use `application/problem+json`. Validation failures include field-specific errors.
 
@@ -242,6 +252,48 @@ curl "$BASE_URL/api/support-cases?page=0&size=20" \
 
 Pagination is zero-based, defaults to size 20, and is capped at 100. Cases are ordered by `createdAt DESC, id DESC` for deterministic ordering. Every query is tenant-scoped.
 
+### Converse with the AI voice backend
+
+Set `DEEPSEEK_API_KEY` before starting the application. The endpoint accepts transcribed caller messages, so an Asterisk/STT adapter can use it without changing the orchestration or business rules.
+
+Start a conversation with a stable call identifier:
+
+```bash
+curl -X POST "$BASE_URL/api/voice/conversations/demo-call-001/messages" \
+  -H "Authorization: Bearer $TENANT_A" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": "Investigate payment PAY-APPLIED-NO-TOKEN for account ACC-1001"
+  }'
+```
+
+DeepSeek uses Spring AI tool calling to invoke the existing authenticated account and investigation API. When the investigation is eligible, the response has stage `AWAITING_CASE_CONFIRMATION` and includes the `investigationId`. The assistant asks for confirmation:
+
+```json
+{
+  "conversationId": "demo-call-001",
+  "reply": "Payment was applied without a token; a review is required. Would you like me to create a support case? Please say yes or no.",
+  "stage": "AWAITING_CASE_CONFIRMATION",
+  "investigationId": "a-real-investigation-uuid",
+  "caseId": null
+}
+```
+
+Confirm explicitly with the same conversation ID:
+
+```bash
+curl -X POST "$BASE_URL/api/voice/conversations/demo-call-001/messages" \
+  -H "Authorization: Bearer $TENANT_A" \
+  -H "Content-Type: application/json" \
+  -d '{"message":"yes"}'
+```
+
+Only a recognized confirmation creates the case. The server—not the model—derives an idempotency key from the tenant, conversation ID, and investigation ID. Retrying after a lost response therefore replays the same logical case creation. Saying `no` cancels the offer, while an unclear response leaves it pending.
+
+The bearer token establishes the tenant for both the conversation and internal API calls. The model never receives tenant tokens and cannot select a tenant. Investigation results and case-creation responses are rendered from verified backend data rather than model-generated claims.
+
+Spring AI keeps a bounded 20-message conversation history in memory; pending confirmations are also held in memory for this single-instance local demo. Restarting the application clears conversation state, while PostgreSQL preserves any cases already created. A distributed deployment would move conversation state to shared persistent storage.
+
 ## Design details
 
 The application is one modular monolith organized by feature:
@@ -251,6 +303,7 @@ com.atlasassist
 ├── account          Account lookup
 ├── investigation    Provider boundary, payment rules, investigation persistence
 ├── supportcase      Eligibility, idempotency, notification, and case queries
+├── voice            Spring AI conversation orchestration and voice-adapter boundary
 └── shared           Security, configuration, and problem responses
 ```
 
@@ -306,6 +359,8 @@ Tests require Docker because PostgreSQL integration tests use Testcontainers. Th
 - Real concurrent same-key inserts producing one case and one notification
 - Notification failure preserving a retrievable `FAILED` case
 - OpenAPI security, examples, and error responses
+- Voice confirmation, tenant separation, stable retry keys, and failure handling
+- Spring AI conversation memory and authenticated voice-to-backend HTTP calls
 
 Build and run the executable JAR directly:
 
@@ -325,6 +380,10 @@ Start PostgreSQL with `compose.local.yaml` as shown above. The local application
 | `DATABASE_PASSWORD` | `atlas` |
 | `TENANT_A_TOKEN` | Local profile: `atlas-assist-tenant-a` |
 | `TENANT_B_TOKEN` | Local profile: `atlas-assist-tenant-b` |
+| `DEEPSEEK_API_KEY` | Required for live voice conversations; tests use model doubles |
+| `DEEPSEEK_BASE_URL` | Default `https://api.deepseek.com` |
+| `DEEPSEEK_MODEL` | Default `deepseek-chat` |
+| `VOICE_BACKEND_BASE_URL` | Existing API base URL used by voice tools; default `http://localhost:8080` |
 | `POSTGRES_PORT` | Local-development host port; default `15432` |
 
 Use environment-specific secrets outside the local demo profile. The application uses `ddl-auto: validate`; Flyway owns schema changes.
@@ -340,12 +399,13 @@ Use environment-specific secrets outside the local demo profile. The application
 
 ## Planned integrations
 
-### AI / voice integration
+### Asterisk and speech transport
 
-The next product integration adds Asterisk or another voice gateway as an adapter:
+The implemented conversation endpoint is the AI backend for a voice adapter:
 
 ```text
-Caller → Voice gateway / AI orchestration → Existing authenticated HTTP API
+Caller → Asterisk / STT → Spring AI conversation endpoint → Existing authenticated HTTP API
+       ← TTS ← verified speech-ready reply
 ```
 
-The adapter will reuse the same account, investigation, and support-case rules rather than accessing the database directly. It will preserve tenant context, require confirmation before case creation, and supply an idempotency key derived from the conversation and logical operation. Deterministic telephony and AI test doubles will make the complete conversation flow reproducible in tests.
+The remaining transport work connects Asterisk and speech-to-text/text-to-speech services to this endpoint. The adapter will bind each demo call to a server-configured tenant token and retain the existing confirmation, idempotency, and failure-handling behavior.
