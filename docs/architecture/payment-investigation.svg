@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100" role="img" aria-labelledby="title description">
+<title id="title">Atlas Assist payment investigation architecture</title>
+<desc id="description">A Spring Boot modular monolith with tenant security, REST controllers, business services, PostgreSQL, mock payment and notification adapters, investigation and idempotent support-case flows, and a future voice AI adapter.</desc>
+<defs>
+<marker id="arrow-navy" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#0f172a"/></marker>
+<marker id="arrow-slate" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#475569"/></marker>
+<marker id="arrow-muted" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#94a3b8"/></marker>
+<marker id="arrow-border" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#dbe3ec"/></marker>
+<marker id="arrow-background" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#f8fafc"/></marker>
+<marker id="arrow-white" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#ffffff"/></marker>
+<marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#2563eb"/></marker>
+<marker id="arrow-blue_bg" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#eff6ff"/></marker>
+<marker id="arrow-green" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#4d8f2c"/></marker>
+<marker id="arrow-spring" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#6db33f"/></marker>
+<marker id="arrow-green_bg" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#f0f9e8"/></marker>
+<marker id="arrow-purple" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#7c3aed"/></marker>
+<marker id="arrow-purple_bg" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#f5f3ff"/></marker>
+<marker id="arrow-amber" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#b45309"/></marker>
+<marker id="arrow-amber_bg" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#fffbeb"/></marker>
+<marker id="arrow-pg" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#336791"/></marker>
+<marker id="arrow-pg_bg" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#eef5fa"/></marker>
+</defs>
+<rect x="0" y="0" width="1600" height="1100" rx="0" fill="#f8fafc" stroke="#f8fafc" stroke-width="1.5"/>
+<text x="60" y="58.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="34" font-weight="700" fill="#0f172a"><tspan x="60" dy="0">Atlas Assist</tspan></text>
+<text x="60" y="99.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="18" font-weight="400" fill="#475569"><tspan x="60" dy="0">Payment investigation • tenant isolation • durable support-case creation</tspan></text>
+<rect x="1280" y="42" width="260" height="46" rx="11.5" fill="#f0f9e8" stroke="#6db33f" stroke-width="1.5"/>
+<ellipse cx="1307.0" cy="65.0" rx="15.0" ry="24.0" fill="#6db33f" stroke="#6db33f" stroke-width="1.5" transform="rotate(37.24 1307.0 65.0)"/>
+<polyline points="1292,90 1328,45" fill="none" stroke="#4d8f2c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1305,71 1296,60" fill="none" stroke="#f0f9e8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1340" y="65.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#4d8f2c"><tspan x="1340" dy="0">JAVA 17  •  BOOT 3</tspan></text>
+<rect x="40" y="130" width="1520" height="450" rx="16" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.5"/>
+<text x="70" y="165.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="700" fill="#475569"><tspan x="70" dy="0">01  /  SYSTEM OVERVIEW</tspan></text>
+<rect x="70" y="275" width="220" height="185" rx="16" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.5"/>
+<rect x="138" y="288" width="84" height="64" rx="16" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<polyline points="138,305 222,305" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="152.0" cy="296.0" rx="2.0" ry="2.0" fill="#2563eb" stroke="#2563eb" stroke-width="1.5"/>
+<ellipse cx="162.0" cy="296.0" rx="2.0" ry="2.0" fill="#2563eb" stroke="#2563eb" stroke-width="1.5"/>
+<ellipse cx="172.0" cy="296.0" rx="2.0" ry="2.0" fill="#2563eb" stroke="#2563eb" stroke-width="1.5"/>
+<ellipse cx="180.0" cy="320.0" rx="8.0" ry="8.0" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+<polyline points="164,340 168,332 180,328 192,332 196,340" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="180" y="383.0" text-anchor="middle" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="17" font-weight="700" fill="#0f172a"><tspan x="180" dy="0">API CLIENT</tspan></text>
+<text x="180" y="416.0" text-anchor="middle" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="400" fill="#475569"><tspan x="180" dy="0">Swagger • curl • future voice</tspan></text>
+<text x="180" y="439.0" text-anchor="middle" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="180" dy="0">Bearer + Idempotency-Key</tspan></text>
+<rect x="335" y="195" width="800" height="330" rx="16" fill="#f0f9e8" stroke="#6db33f" stroke-width="1.5"/>
+<ellipse cx="367.0" cy="228.0" rx="15.0" ry="24.0" fill="#6db33f" stroke="#6db33f" stroke-width="1.5" transform="rotate(37.24 367.0 228.0)"/>
+<polyline points="352,253 388,208" fill="none" stroke="#4d8f2c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="365,234 356,223" fill="none" stroke="#f0f9e8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="400" y="230.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#4d8f2c"><tspan x="400" dy="0">SPRING BOOT MODULAR MONOLITH</tspan></text>
+<rect x="365" y="270" width="210" height="105" rx="16" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+<polyline points="400,285 420,293 416,317 400,331 384,317 380,293 400,285" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="392,307 398,314 410,299" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="435" y="298.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#0f172a"><tspan x="435" dy="0">Security</tspan></text>
+<text x="435" y="325.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="435" dy="0">Tenant principal</tspan></text>
+<text x="435" y="347.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="435" dy="0">Stateless bearer</tspan></text>
+<rect x="620" y="270" width="210" height="105" rx="16" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="648" y="307.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="25" font-weight="700" fill="#2563eb"><tspan x="648" dy="0">{ }</tspan></text>
+<text x="685" y="298.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#0f172a"><tspan x="685" dy="0">REST API</tspan></text>
+<text x="685" y="325.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="685" dy="0">Validation + DTOs</tspan></text>
+<text x="685" y="347.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="685" dy="0">Problem responses</tspan></text>
+<rect x="875" y="270" width="230" height="105" rx="16" fill="#ffffff" stroke="#4d8f2c" stroke-width="1.5"/>
+<ellipse cx="910.0" cy="307.0" rx="13.0" ry="13.0" fill="#f0f9e8" stroke="#4d8f2c" stroke-width="1.5"/>
+<ellipse cx="910.0" cy="307.0" rx="4.0" ry="4.0" fill="#ffffff" stroke="#4d8f2c" stroke-width="1.5"/>
+<polyline points="927.0,307.0 933.0,307.0" fill="none" stroke="#4d8f2c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="922.0208152801713,319.0208152801713 926.2634559672906,323.2634559672906" fill="none" stroke="#4d8f2c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="910.0,324.0 910.0,330.0" fill="none" stroke="#4d8f2c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="897.9791847198287,319.0208152801713 893.7365440327094,323.2634559672906" fill="none" stroke="#4d8f2c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="893.0,307.0 887.0,307.0" fill="none" stroke="#4d8f2c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="897.9791847198287,294.9791847198287 893.7365440327094,290.7365440327094" fill="none" stroke="#4d8f2c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="910.0,290.0 910.0,284.0" fill="none" stroke="#4d8f2c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="922.0208152801713,294.9791847198287 926.2634559672906,290.7365440327094" fill="none" stroke="#4d8f2c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="945" y="298.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#0f172a"><tspan x="945" dy="0">Services</tspan></text>
+<text x="945" y="325.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="945" dy="0">Rules + eligibility</tspan></text>
+<text x="945" y="347.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="945" dy="0">Replay + transactions</tspan></text>
+<rect x="500" y="410" width="250" height="80" rx="16" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.5"/>
+<rect x="507" y="425" width="56" height="48" rx="0" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+<ellipse cx="535.0" cy="425.0" rx="28.0" ry="8.0" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+<ellipse cx="535.0" cy="473.0" rx="28.0" ry="8.0" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+<polyline points="507,425 507,473" fill="none" stroke="#475569" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="563,425 563,473" fill="none" stroke="#475569" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="575" y="438.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#0f172a"><tspan x="575" dy="0">Spring Data JPA</tspan></text>
+<text x="575" y="464.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="575" dy="0">Tenant-scoped queries</tspan></text>
+<rect x="800" y="410" width="305" height="80" rx="16" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+<polyline points="840,423 819,452 833,452 828,475 852,443 837,443 840,423" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="885.0" cy="442.0" rx="18.0" ry="20.0" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<rect x="863" y="452" width="44" height="10" rx="2.5" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<ellipse cx="885.0" cy="470.0" rx="5.0" ry="5.0" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="920" y="438.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#0f172a"><tspan x="920" dy="0">Mock adapters</tspan></text>
+<text x="920" y="464.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="920" dy="0">PaymentProvider • CaseNotifier</tspan></text>
+<rect x="1200" y="260" width="320" height="230" rx="16" fill="#eef5fa" stroke="#336791" stroke-width="1.5"/>
+<rect x="1232" y="286" width="56" height="48" rx="0" fill="#eef5fa" stroke="#336791" stroke-width="1.5"/>
+<ellipse cx="1260.0" cy="286.0" rx="28.0" ry="8.0" fill="#eef5fa" stroke="#336791" stroke-width="1.5"/>
+<ellipse cx="1260.0" cy="334.0" rx="28.0" ry="8.0" fill="#eef5fa" stroke="#336791" stroke-width="1.5"/>
+<polyline points="1232,286 1232,334" fill="none" stroke="#336791" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1288,286 1288,334" fill="none" stroke="#336791" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1310" y="292.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="17" font-weight="700" fill="#336791"><tspan x="1310" dy="0">POSTGRESQL</tspan></text>
+<text x="1310" y="319.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="1310" dy="0">Flyway-managed schema</tspan></text>
+<text x="1230" y="375.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="400" fill="#0f172a"><tspan x="1230" dy="0">Accounts • investigations • cases</tspan></text>
+<text x="1230" y="403.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="400" fill="#0f172a"><tspan x="1230" dy="0">Tenant-safe foreign keys</tspan></text>
+<text x="1230" y="431.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="400" fill="#0f172a"><tspan x="1230" dy="0">UNIQUE (tenant, idempotency key)</tspan></text>
+<text x="1230" y="461.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#336791"><tspan x="1230" dy="0">One source of truth</tspan></text>
+<polyline points="290,350 365,322" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+<polyline points="575,322 620,322" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+<polyline points="830,322 875,322" fill="none" stroke="#4d8f2c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-green)"/>
+<polyline points="990,375 625,410" fill="none" stroke="#475569" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)"/>
+<polyline points="1050,375 1000,410" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-purple)"/>
+<polyline points="750,450 1200,450" fill="none" stroke="#336791" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-pg)"/>
+<rect x="40" y="610" width="1520" height="400" rx="16" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.5"/>
+<text x="70" y="645.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="700" fill="#475569"><tspan x="70" dy="0">02  /  REQUEST + RESILIENCE FLOW</tspan></text>
+<text x="70" y="680.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#4d8f2c"><tspan x="70" dy="0">A  /  INVESTIGATE PAYMENT</tspan></text>
+<rect x="70" y="705" width="310" height="95" rx="16" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+<ellipse cx="105.0" cy="741.0" rx="17.0" ry="17.0" fill="#2563eb" stroke="#2563eb" stroke-width="1.5"/>
+<text x="105" y="741.0" text-anchor="middle" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#ffffff"><tspan x="105" dy="0">1</tspan></text>
+<text x="135" y="738.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#0f172a"><tspan x="135" dy="0">Authenticate tenant</tspan></text>
+<text x="135" y="770.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="135" dy="0">Bearer token → TenantId</tspan></text>
+<rect x="420" y="705" width="310" height="95" rx="16" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+<ellipse cx="455.0" cy="741.0" rx="17.0" ry="17.0" fill="#2563eb" stroke="#2563eb" stroke-width="1.5"/>
+<text x="455" y="741.0" text-anchor="middle" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#ffffff"><tspan x="455" dy="0">2</tspan></text>
+<text x="485" y="738.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#0f172a"><tspan x="485" dy="0">Load account</tspan></text>
+<text x="485" y="770.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="485" dy="0">tenant + account number</tspan></text>
+<rect x="770" y="705" width="310" height="95" rx="16" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+<ellipse cx="805.0" cy="741.0" rx="17.0" ry="17.0" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="805" y="741.0" text-anchor="middle" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#ffffff"><tspan x="805" dy="0">3</tspan></text>
+<text x="835" y="738.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#0f172a"><tspan x="835" dy="0">Query provider</tspan></text>
+<text x="835" y="770.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="835" dy="0">deterministic payment facts</tspan></text>
+<rect x="1120" y="705" width="400" height="95" rx="16" fill="#ffffff" stroke="#4d8f2c" stroke-width="1.5"/>
+<ellipse cx="1155.0" cy="741.0" rx="17.0" ry="17.0" fill="#4d8f2c" stroke="#4d8f2c" stroke-width="1.5"/>
+<text x="1155" y="741.0" text-anchor="middle" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#ffffff"><tspan x="1155" dy="0">4</tspan></text>
+<text x="1185" y="738.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#0f172a"><tspan x="1185" dy="0">Persist + return 201</tspan></text>
+<text x="1185" y="770.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="1185" dy="0">outcome • guidance • eligibility</tspan></text>
+<polyline points="380,752 420,752" fill="none" stroke="#475569" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)"/>
+<polyline points="730,752 770,752" fill="none" stroke="#475569" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)"/>
+<polyline points="1080,752 1120,752" fill="none" stroke="#475569" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)"/>
+<text x="835" y="790.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="11" font-weight="700" fill="#b45309"><tspan x="835" dy="0">Down → 503 • no investigation</tspan></text>
+<text x="70" y="830.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#4d8f2c"><tspan x="70" dy="0">B  /  CREATE SUPPORT CASE</tspan></text>
+<rect x="70" y="855" width="310" height="95" rx="16" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+<ellipse cx="105.0" cy="891.0" rx="17.0" ry="17.0" fill="#2563eb" stroke="#2563eb" stroke-width="1.5"/>
+<text x="105" y="891.0" text-anchor="middle" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#ffffff"><tspan x="105" dy="0">1</tspan></text>
+<text x="135" y="888.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#0f172a"><tspan x="135" dy="0">Fingerprint + lookup</tspan></text>
+<text x="135" y="920.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="135" dy="0">SHA-256 • tenant + key</tspan></text>
+<rect x="420" y="855" width="310" height="95" rx="16" fill="#ffffff" stroke="#336791" stroke-width="1.5"/>
+<ellipse cx="455.0" cy="891.0" rx="17.0" ry="17.0" fill="#336791" stroke="#336791" stroke-width="1.5"/>
+<text x="455" y="891.0" text-anchor="middle" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#ffffff"><tspan x="455" dy="0">2</tspan></text>
+<text x="485" y="888.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#0f172a"><tspan x="485" dy="0">Insert exactly once</tspan></text>
+<text x="485" y="920.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="485" dy="0">PostgreSQL unique constraint</tspan></text>
+<rect x="770" y="855" width="310" height="95" rx="16" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+<ellipse cx="805.0" cy="891.0" rx="17.0" ry="17.0" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="805" y="891.0" text-anchor="middle" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#ffffff"><tspan x="805" dy="0">3</tspan></text>
+<text x="835" y="888.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#0f172a"><tspan x="835" dy="0">Notify after commit</tspan></text>
+<text x="835" y="920.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="835" dy="0">PENDING → SENT / FAILED</tspan></text>
+<rect x="1120" y="855" width="400" height="95" rx="16" fill="#ffffff" stroke="#4d8f2c" stroke-width="1.5"/>
+<ellipse cx="1155.0" cy="891.0" rx="17.0" ry="17.0" fill="#4d8f2c" stroke="#4d8f2c" stroke-width="1.5"/>
+<text x="1155" y="891.0" text-anchor="middle" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#ffffff"><tspan x="1155" dy="0">4</tspan></text>
+<text x="1185" y="888.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#0f172a"><tspan x="1185" dy="0">Return durable result</tspan></text>
+<text x="1185" y="920.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="400" fill="#475569"><tspan x="1185" dy="0">201 new • 200 replay • 409 changed</tspan></text>
+<polyline points="380,902 420,902" fill="none" stroke="#475569" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)"/>
+<polyline points="730,902 770,902" fill="none" stroke="#475569" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)"/>
+<polyline points="1080,902 1120,902" fill="none" stroke="#475569" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)"/>
+<text x="70" y="978.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="400" fill="#475569"><tspan x="70" dy="0">Concurrent losers read the winner • same fingerprint returns the existing case • no Redis or distributed locks</tspan></text>
+<rect x="40" y="1030" width="1520" height="50" rx="12.5" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="8 6"/>
+<rect x="66" y="1032" width="18" height="34" rx="8.5" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+<polyline points="57,1056 59,1068 75,1074 91,1068 93,1056" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="75,1074 75,1082" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="100,1034 100,1046" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="94,1040 106,1040" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="115" y="1055.0" text-anchor="start" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="700" fill="#475569"><tspan x="115" dy="0">FUTURE  /  Voice + AI adapter → existing authenticated HTTP API  (outside the core assignment)</tspan></text>
+</svg>
