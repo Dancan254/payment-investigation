@@ -10,8 +10,10 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
 
 @Entity
 @Table(name = "support_case")
@@ -28,6 +30,13 @@ public class SupportCase {
 
     @Column(name = "investigation_id", nullable = false, updatable = false)
     private UUID investigationId;
+
+    @Column(name = "idempotency_key", nullable = false, updatable = false, length = 255)
+    private String idempotencyKey;
+
+    @JdbcTypeCode(Types.CHAR)
+    @Column(name = "request_fingerprint", nullable = false, updatable = false, length = 64)
+    private String requestFingerprint;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "case_type", nullable = false, updatable = false, length = 32)
@@ -56,11 +65,15 @@ public class SupportCase {
     public SupportCase(
             TenantId tenantId,
             UUID investigationId,
+            String idempotencyKey,
+            String requestFingerprint,
             CaseType caseType,
             String subject,
             String description) {
         this.tenantId = tenantId;
         this.investigationId = investigationId;
+        this.idempotencyKey = idempotencyKey;
+        this.requestFingerprint = requestFingerprint;
         this.caseType = caseType;
         this.subject = subject;
         this.description = description;
@@ -79,6 +92,10 @@ public class SupportCase {
 
     public UUID getInvestigationId() {
         return investigationId;
+    }
+
+    String getRequestFingerprint() {
+        return requestFingerprint;
     }
 
     public CaseType getCaseType() {
@@ -107,5 +124,9 @@ public class SupportCase {
 
     public void markNotificationSent() {
         this.notificationStatus = NotificationStatus.SENT;
+    }
+
+    public void markNotificationFailed() {
+        this.notificationStatus = NotificationStatus.FAILED;
     }
 }

@@ -3,7 +3,9 @@ package com.atlasassist.supportcase;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -20,7 +22,14 @@ import com.atlasassist.investigation.PaymentInvestigationRepository;
 import com.atlasassist.investigation.PaymentOutcome;
 import com.atlasassist.shared.security.TenantId;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,6 +60,9 @@ class SupportCaseApiIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private SupportCaseRepository supportCaseRepository;
+
+    @Autowired
+    private SupportCaseService supportCaseService;
 
     @MockitoBean
     private CaseNotifier caseNotifier;
@@ -264,6 +276,154 @@ class SupportCaseApiIntegrationTest extends BaseIntegrationTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
+    @Test
+    void should_return_the_existing_case_on_replay_without_creating_or_notifying_again() throws Exception {
+        PaymentInvestigation investigation = investigation(TenantId.TENANT_A, PaymentOutcome.REVERSED, null);
+        String idempotencyKey = "replay-" + UUID.randomUUID();
+        String response = createCase(
+                "test-tenant-a-token", investigation.getId(), "Payment help", "Investigate this payment", idempotencyKey)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        UUID caseId = UUID.fromString(objectMapper.readTree(response).get("caseId").asText());
+
+        createCase("test-tenant-a-token", investigation.getId(), "Payment help", "Investigate this payment", idempotencyKey)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.caseId").value(caseId.toString()))
+                .andExpect(jsonPath("$.notificationStatus").value("SENT"));
+
+        assertThat(supportCaseRepository.count()).isOne();
+        verify(caseNotifier, times(1)).send(caseId);
+    }
+
+    @Test
+    void should_reject_the_same_key_with_a_different_request_before_new_business_work() throws Exception {
+        PaymentInvestigation investigation = investigation(TenantId.TENANT_A, PaymentOutcome.REVERSED, null);
+        String idempotencyKey = "changed-request-" + UUID.randomUUID();
+        createCase("test-tenant-a-token", investigation.getId(), "Payment help", "Investigate this payment", idempotencyKey)
+                .andExpect(status().isCreated());
+
+        createCase("test-tenant-a-token", UUID.randomUUID(), "Payment help", "Investigate this payment", idempotencyKey)
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Idempotency Conflict"))
+                .andExpect(jsonPath("$.detail").value(
+                        "Idempotency key was already used with a different request"));
+
+        assertThat(supportCaseRepository.count()).isOne();
+        verify(caseNotifier, times(1)).send(any(UUID.class));
+    }
+
+    @Test
+    void should_allow_the_same_key_for_different_tenants() throws Exception {
+        PaymentInvestigation tenantAInvestigation = investigation(TenantId.TENANT_A, PaymentOutcome.REVERSED, null);
+        PaymentInvestigation tenantBInvestigation = investigation(TenantId.TENANT_B, PaymentOutcome.REVERSED, null);
+        String idempotencyKey = "shared-key-" + UUID.randomUUID();
+
+        createCase("test-tenant-a-token", tenantAInvestigation.getId(),
+                "Payment help", "Investigate this payment", idempotencyKey)
+                .andExpect(status().isCreated());
+        createCase("test-tenant-b-token", tenantBInvestigation.getId(),
+                "Payment help", "Investigate this payment", idempotencyKey)
+                .andExpect(status().isCreated());
+
+        assertThat(supportCaseRepository.count()).isEqualTo(2);
+        verify(caseNotifier, times(2)).send(any(UUID.class));
+    }
+
+    @Test
+    void should_require_a_non_blank_idempotency_key() throws Exception {
+        PaymentInvestigation investigation = investigation(TenantId.TENANT_A, PaymentOutcome.REVERSED, null);
+        String requestBody = """
+                {
+                  "investigationId": "%s",
+                  "subject": "Payment help",
+                  "description": "Investigate this payment"
+                }
+                """.formatted(investigation.getId());
+
+        mockMvc.perform(post("/api/support-cases")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer test-tenant-a-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/support-cases")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer test-tenant-a-token")
+                        .header("Idempotency-Key", " ")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isBadRequest());
+
+        assertThat(supportCaseRepository.count()).isZero();
+        verify(caseNotifier, never()).send(any());
+    }
+
+    @Test
+    void should_preserve_a_failed_notification_case_and_replay_without_notifying_again() throws Exception {
+        PaymentInvestigation investigation = investigation(TenantId.TENANT_A, PaymentOutcome.REVERSED, null);
+        String idempotencyKey = "failed-notification-" + UUID.randomUUID();
+        doThrow(new IllegalStateException("Notification unavailable"))
+                .when(caseNotifier).send(any(UUID.class));
+
+        String response = createCase(
+                "test-tenant-a-token", investigation.getId(), "Payment help", "Investigate this payment", idempotencyKey)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.notificationStatus").value("FAILED"))
+                .andReturn().getResponse().getContentAsString();
+        UUID caseId = UUID.fromString(objectMapper.readTree(response).get("caseId").asText());
+
+        mockMvc.perform(get("/api/support-cases/{caseId}", caseId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer test-tenant-a-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notificationStatus").value("FAILED"));
+        createCase("test-tenant-a-token", investigation.getId(), "Payment help", "Investigate this payment", idempotencyKey)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.caseId").value(caseId.toString()))
+                .andExpect(jsonPath("$.notificationStatus").value("FAILED"));
+
+        assertThat(supportCaseRepository.count()).isOne();
+        verify(caseNotifier, times(1)).send(caseId);
+    }
+
+    @Test
+    void should_create_exactly_one_case_for_concurrent_same_key_requests() throws Exception {
+        PaymentInvestigation investigation = investigation(TenantId.TENANT_A, PaymentOutcome.REVERSED, null);
+        CreateSupportCaseRequest request = new CreateSupportCaseRequest(
+                investigation.getId(), "Payment help", "Investigate this payment");
+        String idempotencyKey = "concurrent-" + UUID.randomUUID();
+        int callers = 8;
+        ExecutorService executor = Executors.newFixedThreadPool(callers);
+        CountDownLatch ready = new CountDownLatch(callers);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<SupportCaseCreationResult>> futures = new ArrayList<>();
+
+        try {
+            for (int index = 0; index < callers; index++) {
+                futures.add(executor.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    return supportCaseService.createCase(request, idempotencyKey, TenantId.TENANT_A);
+                }));
+            }
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+
+            List<SupportCaseCreationResult> results = new ArrayList<>();
+            for (Future<SupportCaseCreationResult> future : futures) {
+                results.add(future.get(20, TimeUnit.SECONDS));
+            }
+
+            UUID caseId = results.get(0).response().caseId();
+            assertThat(results).allSatisfy(result ->
+                    assertThat(result.response().caseId()).isEqualTo(caseId));
+            assertThat(results.stream().filter(SupportCaseCreationResult::created).count()).isOne();
+            assertThat(supportCaseRepository.count()).isOne();
+            verify(caseNotifier, times(1)).send(caseId);
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+        }
+    }
+
     private PaymentInvestigation investigation(
             TenantId tenantId, PaymentOutcome outcome, String paymentToken) {
         String accountNumber = tenantId == TenantId.TENANT_A ? "ACC-1001" : "ACC-2001";
@@ -287,8 +447,15 @@ class SupportCaseApiIntegrationTest extends BaseIntegrationTest {
 
     private ResultActions createCase(
             String token, UUID investigationId, String subject, String description) throws Exception {
+        return createCase(token, investigationId, subject, description, UUID.randomUUID().toString());
+    }
+
+    private ResultActions createCase(
+            String token, UUID investigationId, String subject, String description, String idempotencyKey)
+            throws Exception {
         return mockMvc.perform(post("/api/support-cases")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .header("Idempotency-Key", idempotencyKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {

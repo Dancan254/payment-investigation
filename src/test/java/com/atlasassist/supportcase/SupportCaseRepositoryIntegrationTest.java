@@ -45,6 +45,8 @@ class SupportCaseRepositoryIntegrationTest extends BaseIntegrationTest {
         supportCaseRepository.save(new SupportCase(
                 TenantId.TENANT_B,
                 investigation.getId(),
+                "cross-tenant-test-key",
+                "0".repeat(64),
                 CaseType.REVIEW,
                 "Payment help",
                 "Investigate this payment"));
