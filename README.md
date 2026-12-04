@@ -1,0 +1,392 @@
+# Atlas Assist — Payment Investigation
+
+A tenant-scoped backend for looking up accounts, investigating payments, and creating resilient support cases. Built as a small Spring Boot modular monolith with deterministic mock integrations and PostgreSQL-backed consistency.
+
+## Technology
+
+- Java 17 and Spring Boot 3.5
+- Maven Wrapper
+- Spring Web, Validation, Data JPA, and Security
+- PostgreSQL 17 and Flyway
+- SpringDoc OpenAPI / Swagger UI
+- JUnit 5, Testcontainers, and Docker Compose
+
+## Quick start
+
+### Prerequisites
+
+- Java 17 or newer
+- Docker with Docker Compose
+- No separate Maven installation is required
+
+### 1. Start PostgreSQL
+
+```bash
+docker compose up -d postgres
+```
+
+### 2. Start the application
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+The application listens on `http://localhost:8080`. Flyway creates the schema and seeds two demo accounts at startup.
+
+### Run everything in Docker
+
+```bash
+docker compose up --build -d
+docker compose ps
+```
+
+The application container waits for PostgreSQL to become healthy. Stop the application without deleting the database volume:
+
+```bash
+docker compose stop app
+```
+
+### If port 5432 is already occupied
+
+```bash
+POSTGRES_PORT=15432 docker compose up -d postgres
+DATABASE_URL=jdbc:postgresql://localhost:15432/atlas_assist \
+  ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+## Demo tenants and data
+
+The local profile supplies these development-only tokens:
+
+| Tenant | Bearer token | Seeded account | Customer |
+| --- | --- | --- | --- |
+| `TENANT_A` | `atlas-assist-tenant-a` | `ACC-1001` | Amina Example |
+| `TENANT_B` | `atlas-assist-tenant-b` | `ACC-2001` | Brian Example |
+
+These static tokens demonstrate tenant isolation; they are not a production identity design. Production deployment would replace them with an identity provider and managed secrets.
+
+The tenant always comes from the authenticated token. Clients cannot select a tenant through a request field.
+
+## API documentation
+
+Open Swagger UI at:
+
+```text
+http://localhost:8080/swagger-ui.html
+```
+
+Select **Authorize** and enter a token such as `atlas-assist-tenant-a`. Swagger UI supplies the `Bearer` prefix.
+
+The raw OpenAPI document is available at `http://localhost:8080/v3/api-docs`.
+
+| Operation | Success | Main failures |
+| --- | --- | --- |
+| `GET /api/accounts/{accountNumber}` | `200` | `400`, `401`, `404` |
+| `POST /api/payment-investigations` | `201` | `400`, `401`, `404`, `503` |
+| `POST /api/support-cases` | `201`; `200` on replay | `400`, `401`, `404`, `409` |
+| `GET /api/support-cases/{caseId}` | `200` | `401`, `404` |
+| `GET /api/support-cases?page=0&size=20` | `200` | `400`, `401` |
+
+Errors use `application/problem+json`. Validation failures include field-specific errors.
+
+## Demonstrate the API
+
+Set the local values once in your shell:
+
+```bash
+BASE_URL=http://localhost:8080
+TENANT_A=atlas-assist-tenant-a
+TENANT_B=atlas-assist-tenant-b
+```
+
+### Look up an account
+
+```bash
+curl "$BASE_URL/api/accounts/ACC-1001" \
+  -H "Authorization: Bearer $TENANT_A"
+```
+
+Tenant A receives `200`. Repeating the request as tenant B returns the same `404` as an unknown account:
+
+```bash
+curl -i "$BASE_URL/api/accounts/ACC-1001" \
+  -H "Authorization: Bearer $TENANT_B"
+```
+
+### Investigate a payment
+
+```bash
+curl -i -X POST "$BASE_URL/api/payment-investigations" \
+  -H "Authorization: Bearer $TENANT_A" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "accountNumber": "ACC-1001",
+    "paymentReference": "PAY-APPLIED-TOKEN"
+  }'
+```
+
+Change only `paymentReference` to exercise the complete rule table:
+
+| Reference | Outcome | Token | Eligible case type | Result |
+| --- | --- | --- | --- | --- |
+| `PAY-APPLIED-TOKEN` | `APPLIED` | Returned | None | `201` |
+| `PAY-APPLIED-NO-TOKEN` | `APPLIED` | Absent | `REVIEW` | `201` |
+| `PAY-PENDING` | `PENDING` | Absent | None; wait | `201` |
+| `PAY-REVERSED` | `REVERSED` | Absent | `REVIEW` | `201` |
+| `PAY-NOT-FOUND` | `NOT_FOUND` | Absent | `MISSING_PAYMENT` | `201` |
+| `PAY-PROVIDER-DOWN` | No investigation | Absent | None | `503` |
+| Any other reference | `NOT_FOUND` | Absent | `MISSING_PAYMENT` | `201` |
+
+A provider outage is deliberately different from a missing payment: no investigation is persisted when the provider cannot answer.
+
+### Create an eligible support case
+
+First create an eligible investigation:
+
+```bash
+curl -X POST "$BASE_URL/api/payment-investigations" \
+  -H "Authorization: Bearer $TENANT_A" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "accountNumber": "ACC-1001",
+    "paymentReference": "PAY-APPLIED-NO-TOKEN"
+  }'
+```
+
+Copy `investigationId` from the response:
+
+```bash
+INVESTIGATION_ID="paste-the-investigation-uuid-here"
+IDEMPOTENCY_KEY="demo-review-001"
+```
+
+Create the case:
+
+```bash
+curl -i -X POST "$BASE_URL/api/support-cases" \
+  -H "Authorization: Bearer $TENANT_A" \
+  -H "Idempotency-Key: $IDEMPOTENCY_KEY" \
+  -H "Content-Type: application/json" \
+  -d "{
+    \"investigationId\": \"$INVESTIGATION_ID\",
+    \"subject\": \"Payment needs review\",
+    \"description\": \"The payment was applied without a token.\"
+  }"
+```
+
+The first request returns `201`, an `OPEN` case of type `REVIEW`, and notification status `SENT`.
+
+`PAY-REVERSED` also produces a `REVIEW` case. `PAY-NOT-FOUND` produces `MISSING_PAYMENT`. Applied-with-token and pending investigations return `409 Case Not Eligible` without inserting a case.
+
+### Replay and conflict behavior
+
+Repeat the identical support-case command with the same key and body:
+
+```text
+200 OK + the original case ID
+```
+
+No second case or notification is created.
+
+Now keep the same `Idempotency-Key` but change `subject`:
+
+```text
+409 Conflict + Idempotency Conflict
+```
+
+The fingerprint covers `investigationId`, `subject`, and `description`. A key belongs only to its tenant, so tenant B can independently use the same key for its own investigation.
+
+For another first-creation demonstration on a persistent database, use a new key such as `demo-review-002`.
+
+### Retrieve and paginate cases
+
+```bash
+CASE_ID="paste-the-case-uuid-here"
+
+curl "$BASE_URL/api/support-cases/$CASE_ID" \
+  -H "Authorization: Bearer $TENANT_A"
+
+curl "$BASE_URL/api/support-cases?page=0&size=20" \
+  -H "Authorization: Bearer $TENANT_A"
+```
+
+Pagination is zero-based, defaults to size 20, and is capped at 100. Cases are ordered by `createdAt DESC, id DESC` for deterministic ordering. Every query is tenant-scoped.
+
+## Architecture
+
+### Component architecture
+
+```mermaid
+flowchart LR
+    Client["API client<br/>Swagger • curl • voice adapter"]
+
+    subgraph App["Spring Boot modular monolith"]
+        direction LR
+        Security["Security<br/>Tenant principal"]
+        Controllers["REST controllers<br/>Validation + DTOs"]
+        Services["Business services<br/>Rules • eligibility • replay"]
+        Repositories["Spring Data JPA<br/>Tenant-scoped queries"]
+        Provider["PaymentProvider<br/>Deterministic mock"]
+        Notifier["CaseNotifier<br/>Synchronous mock"]
+
+        Security --> Controllers --> Services
+        Services --> Repositories
+        Services --> Provider
+        Services --> Notifier
+    end
+
+    Database[("PostgreSQL<br/>Accounts • investigations • cases<br/>UNIQUE tenant + idempotency key")]
+
+    Client --> Security
+    Repositories --> Database
+```
+
+### Request and resilience flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client
+    participant API as API + security
+    participant Service as Business services
+    participant Provider as PaymentProvider
+    participant Database as PostgreSQL
+    participant Notifier as CaseNotifier
+
+    Client->>API: POST /api/payment-investigations
+    API->>Service: TenantId + account number + reference
+    Service->>Database: Find account by tenant + number
+    Service->>Provider: Look up tenant + account + reference
+    alt Provider answers
+        Provider-->>Service: Outcome + optional token
+        Service->>Database: Persist immutable investigation
+        Service-->>Client: 201 + guidance + eligible case type
+    else Provider unavailable
+        Provider--xService: Failure
+        Service-->>Client: 503 — no investigation persisted
+    end
+
+    Client->>API: POST /api/support-cases + Idempotency-Key
+    API->>Service: TenantId + key + request
+    Service->>Service: SHA-256 request fingerprint
+    Service->>Database: Find case by tenant + key
+    alt Existing key
+        Service-->>Client: 200 same body / 409 different body
+    else New key
+        Service->>Database: Insert eligible PENDING case and commit
+        Note over Service,Database: UNIQUE tenant + key resolves concurrent inserts
+        Service->>Notifier: Send committed case ID
+        alt Notification succeeds
+            Service->>Database: Mark SENT
+        else Notification fails
+            Service->>Database: Mark FAILED
+        end
+        Service-->>Client: 201 durable case
+    end
+```
+
+The application is one modular monolith organized by feature:
+
+```text
+com.atlasassist
+├── account          Account lookup
+├── investigation    Provider boundary, payment rules, investigation persistence
+├── supportcase      Eligibility, idempotency, notification, and case queries
+└── shared           Security, configuration, and problem responses
+```
+
+### Tenant isolation
+
+- Bearer authentication establishes the only trusted tenant identity.
+- Repositories include tenant in resource lookups and list queries.
+- Cross-tenant and nonexistent resources both return `404`.
+- Composite foreign keys prevent cross-tenant account, investigation, and case links.
+- Every tenant-owned table stores `tenant_id`.
+
+### Investigation rules
+
+The provider returns payment facts, not support-case decisions. `PaymentOutcome` derives guidance and eligibility from those facts. Investigations are immutable records; eligibility is derived from the persisted outcome and token rather than duplicated as mutable state.
+
+### PostgreSQL idempotency
+
+Each support case stores its idempotency key and a SHA-256 fingerprint of the canonical request fields. The fingerprint uses deterministic field ordering and length-prefixed UTF-8 values; the raw body is not retained.
+
+A unique `(tenant_id, idempotency_key)` constraint resolves concurrent requests:
+
+1. Existing key + matching fingerprint returns the existing case with `200`.
+2. Existing key + different fingerprint returns `409`.
+3. A new key performs the eligibility check and insertion.
+4. If a concurrent insert wins, the loser reads the winner and performs the same fingerprint comparison.
+
+PostgreSQL is the source of truth. Redis, distributed locks, and a separate idempotency service would add operational complexity without improving this single-database design.
+
+### Notification consistency
+
+Case creation uses two transaction boundaries:
+
+```text
+Insert PENDING case and commit → Notify → Persist SENT or FAILED
+```
+
+The notifier is a synchronous deterministic mock. Notification failure does not roll back the case: the first request returns `201 FAILED`, and a valid replay returns the same case without notifying again. No background retry behavior is invented.
+
+## Tests and verification
+
+Run the complete suite and package the application:
+
+```bash
+./mvnw clean verify
+```
+
+Tests require Docker because PostgreSQL integration tests use Testcontainers. They cover:
+
+- Every investigation rule and provider failure
+- Tenant isolation at API and database levels
+- Case eligibility, retrieval, and stable pagination
+- First creation, replay, changed-body conflict, and tenant-scoped keys
+- Real concurrent same-key inserts producing one case and one notification
+- Notification failure preserving a retrievable `FAILED` case
+- OpenAPI security, examples, and error responses
+
+Build and run the executable JAR directly:
+
+```bash
+./mvnw clean package
+SPRING_PROFILES_ACTIVE=local java -jar target/payment-investigation-0.0.1-SNAPSHOT.jar
+```
+
+Use the Docker instructions above when PostgreSQL is running on a non-default port.
+
+## Configuration
+
+| Variable | Default / purpose |
+| --- | --- |
+| `DATABASE_URL` | `jdbc:postgresql://localhost:5432/atlas_assist` |
+| `DATABASE_USERNAME` | `atlas` |
+| `DATABASE_PASSWORD` | `atlas` |
+| `TENANT_A_TOKEN` | Local profile: `atlas-assist-tenant-a` |
+| `TENANT_B_TOKEN` | Local profile: `atlas-assist-tenant-b` |
+| `POSTGRES_PORT` | Compose host port; default `5432` |
+
+Use environment-specific secrets outside the local demo profile. The application uses `ddl-auto: validate`; Flyway owns schema changes.
+
+## Deliberate tradeoffs
+
+- **Modular monolith:** sufficient for one assignment service and keeps transactions and testing straightforward.
+- **Deterministic mocks:** every integration outcome is reproducible without customer data or paid services.
+- **Offset pagination:** appropriate for the required small API, with stable ordering and a matching index.
+- **No retry scheduler or queue:** notification status records failure honestly without inventing infrastructure.
+- **No Lombok:** explicit constructors and getters keep the small domain model transparent.
+- **Java 17 / Boot 3.x:** retained to match the assignment baseline rather than upgrading the core deliverable.
+
+## Planned integrations
+
+### AI / voice integration
+
+The next product integration adds Asterisk or another voice gateway as an adapter:
+
+```text
+Caller → Voice gateway / AI orchestration → Existing authenticated HTTP API
+```
+
+The adapter will reuse the same account, investigation, and support-case rules rather than accessing the database directly. It will preserve tenant context, require confirmation before case creation, and supply an idempotency key derived from the conversation and logical operation. Deterministic telephony and AI test doubles will make the complete conversation flow reproducible in tests.
