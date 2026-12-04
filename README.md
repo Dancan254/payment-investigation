@@ -390,11 +390,3 @@ Caller → Voice gateway / AI orchestration → Existing authenticated HTTP API
 ```
 
 The adapter will reuse the same account, investigation, and support-case rules rather than accessing the database directly. It will preserve tenant context, require confirmation before case creation, and supply an idempotency key derived from the conversation and logical operation. Deterministic telephony and AI test doubles will make the complete conversation flow reproducible in tests.
-
-### Arconia / Spring Boot 4 showcase
-
-A separate branch can demonstrate an Arconia-assisted Spring Boot 4 migration after this core assignment is accepted and green. Arconia application migration is separate from Flyway database migration and should not change the core assignment baseline.
-
-## AI-tool disclosure
-
-AI tools assisted with design iteration, implementation, testing, and documentation. The delivered behavior was verified with automated unit and PostgreSQL integration tests, packaged-application HTTP checks, and Docker container startup checks.
