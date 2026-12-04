@@ -4,17 +4,20 @@ import com.atlasassist.shared.security.TenantId;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @Validated
@@ -29,11 +32,13 @@ public class SupportCaseController {
     }
 
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public SupportCaseResponse createCase(
+    public ResponseEntity<SupportCaseResponse> createCase(
             @Valid @RequestBody CreateSupportCaseRequest request,
+            @RequestHeader("Idempotency-Key") @NotBlank @Size(max = 255) String idempotencyKey,
             @AuthenticationPrincipal TenantId tenantId) {
-        return supportCaseService.createCase(request, tenantId);
+        SupportCaseCreationResult result = supportCaseService.createCase(request, idempotencyKey, tenantId);
+        return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(result.response());
     }
 
     @GetMapping("/{caseId}")

@@ -11,5 +11,7 @@ public interface SupportCaseRepository extends ListCrudRepository<SupportCase, U
 
     Optional<SupportCase> findByIdAndTenantId(UUID id, TenantId tenantId);
 
+    Optional<SupportCase> findByTenantIdAndIdempotencyKey(TenantId tenantId, String idempotencyKey);
+
     Page<SupportCase> findByTenantId(TenantId tenantId, Pageable pageable);
 }
