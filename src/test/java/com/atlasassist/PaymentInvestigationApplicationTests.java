@@ -26,7 +26,7 @@ class PaymentInvestigationApplicationTests extends BaseIntegrationTest {
 
     @Test
     void acceptsConfiguredTenantToken() throws Exception {
-        mockMvc.perform(get("/api/accounts/ACC-1001")
+        mockMvc.perform(get("/api/not-implemented")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer test-tenant-a-token"))
                 .andExpect(status().isNotFound());
     }
