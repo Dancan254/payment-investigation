@@ -1,4 +1,6 @@
 spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:15432/atlas_assist}
   jpa:
     show-sql: false
 

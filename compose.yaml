@@ -18,8 +18,6 @@ services:
       POSTGRES_DB: atlas_assist
       POSTGRES_USER: atlas
       POSTGRES_PASSWORD: atlas
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

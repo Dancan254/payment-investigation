@@ -19,20 +19,6 @@ A tenant-scoped backend for looking up accounts, investigating payments, and cre
 - Docker with Docker Compose
 - No separate Maven installation is required
 
-### 1. Start PostgreSQL
-
-```bash
-docker compose up -d postgres
-```
-
-### 2. Start the application
-
-```bash
-./mvnw spring-boot:run -Dspring-boot.run.profiles=local
-```
-
-The application listens on `http://localhost:8080`. Flyway creates the schema and seeds two demo accounts at startup.
-
 ### Run everything in Docker
 
 ```bash
@@ -40,19 +26,53 @@ docker compose up --build -d
 docker compose ps
 ```
 
-The application container waits for PostgreSQL to become healthy. Stop the application without deleting the database volume:
+The application container waits for PostgreSQL to become healthy. Both containers use the private Compose network, so PostgreSQL does not need a host port and cannot conflict with another local PostgreSQL installation.
+
+Stop the application without deleting the database volume:
 
 ```bash
 docker compose stop app
 ```
 
-### If port 5432 is already occupied
+### Run the application with Maven or an IDE
+
+Start PostgreSQL with the local-development override:
 
 ```bash
-POSTGRES_PORT=15432 docker compose up -d postgres
-DATABASE_URL=jdbc:postgresql://localhost:15432/atlas_assist \
-  ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+docker compose -f compose.yaml -f compose.local.yaml up -d postgres
 ```
+
+The override publishes PostgreSQL only on `127.0.0.1:15432`. Then start the application:
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+The local profile connects to `localhost:15432` automatically. Flyway creates the schema and seeds two demo accounts at startup. The application listens on `http://localhost:8080`.
+
+To use a different host port, set `POSTGRES_PORT` for Compose and `DATABASE_URL` for the application to matching values.
+
+### Swagger UI and GET requests
+
+Once the application is running, open **http://localhost:8080/swagger-ui.html** in your browser. The raw OpenAPI JSON is at **http://localhost:8080/v3/api-docs**.
+
+The three read operations can be called directly:
+
+```bash
+# Account lookup
+curl http://localhost:8080/api/accounts/ACC-1001 \
+  -H "Authorization: Bearer atlas-assist-tenant-a"
+
+# Support-case lookup; replace {caseId} with a real UUID
+curl http://localhost:8080/api/support-cases/{caseId} \
+  -H "Authorization: Bearer atlas-assist-tenant-a"
+
+# Paginated support-case list
+curl "http://localhost:8080/api/support-cases?page=0&size=20" \
+  -H "Authorization: Bearer atlas-assist-tenant-a"
+```
+
+In Swagger UI, select **Authorize** and enter `atlas-assist-tenant-a` to try these operations.
 
 ## Demo tenants and data
 
@@ -355,18 +375,18 @@ Build and run the executable JAR directly:
 SPRING_PROFILES_ACTIVE=local java -jar target/payment-investigation-0.0.1-SNAPSHOT.jar
 ```
 
-Use the Docker instructions above when PostgreSQL is running on a non-default port.
+Start PostgreSQL with `compose.local.yaml` as shown above. The local application profile expects host port `15432`; set `DATABASE_URL` when using a different database address.
 
 ## Configuration
 
 | Variable | Default / purpose |
 | --- | --- |
-| `DATABASE_URL` | `jdbc:postgresql://localhost:5432/atlas_assist` |
+| `DATABASE_URL` | Base: `localhost:5432`; local profile: `localhost:15432`; Compose app: `postgres:5432` |
 | `DATABASE_USERNAME` | `atlas` |
 | `DATABASE_PASSWORD` | `atlas` |
 | `TENANT_A_TOKEN` | Local profile: `atlas-assist-tenant-a` |
 | `TENANT_B_TOKEN` | Local profile: `atlas-assist-tenant-b` |
-| `POSTGRES_PORT` | Compose host port; default `5432` |
+| `POSTGRES_PORT` | Local-development host port; default `15432` |
 
 Use environment-specific secrets outside the local demo profile. The application uses `ddl-auto: validate`; Flyway owns schema changes.
 
