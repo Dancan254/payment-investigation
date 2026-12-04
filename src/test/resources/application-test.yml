@@ -1,0 +1,11 @@
+spring:
+  jpa:
+    show-sql: false
+
+app:
+  security:
+    tenants:
+      - id: TENANT_A
+        token: test-tenant-a-token
+      - id: TENANT_B
+        token: test-tenant-b-token

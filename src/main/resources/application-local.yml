@@ -1,0 +1,11 @@
+spring:
+  jpa:
+    show-sql: false
+
+app:
+  security:
+    tenants:
+      - id: TENANT_A
+        token: ${TENANT_A_TOKEN:atlas-assist-tenant-a}
+      - id: TENANT_B
+        token: ${TENANT_B_TOKEN:atlas-assist-tenant-b}
