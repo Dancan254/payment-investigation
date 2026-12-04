@@ -214,9 +214,76 @@ Pagination is zero-based, defaults to size 20, and is capped at 100. Cases are o
 
 ## Architecture
 
-![Atlas Assist architecture](docs/architecture/payment-investigation.svg)
+### Component architecture
 
-The [editable Excalidraw source](docs/architecture/payment-investigation.excalidraw) is included alongside the rendered SVG.
+```mermaid
+flowchart LR
+    Client["API client<br/>Swagger • curl • voice adapter"]
+
+    subgraph App["Spring Boot modular monolith"]
+        direction LR
+        Security["Security<br/>Tenant principal"]
+        Controllers["REST controllers<br/>Validation + DTOs"]
+        Services["Business services<br/>Rules • eligibility • replay"]
+        Repositories["Spring Data JPA<br/>Tenant-scoped queries"]
+        Provider["PaymentProvider<br/>Deterministic mock"]
+        Notifier["CaseNotifier<br/>Synchronous mock"]
+
+        Security --> Controllers --> Services
+        Services --> Repositories
+        Services --> Provider
+        Services --> Notifier
+    end
+
+    Database[("PostgreSQL<br/>Accounts • investigations • cases<br/>UNIQUE tenant + idempotency key")]
+
+    Client --> Security
+    Repositories --> Database
+```
+
+### Request and resilience flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client
+    participant API as API + security
+    participant Service as Business services
+    participant Provider as PaymentProvider
+    participant Database as PostgreSQL
+    participant Notifier as CaseNotifier
+
+    Client->>API: POST /api/payment-investigations
+    API->>Service: TenantId + account number + reference
+    Service->>Database: Find account by tenant + number
+    Service->>Provider: Look up tenant + account + reference
+    alt Provider answers
+        Provider-->>Service: Outcome + optional token
+        Service->>Database: Persist immutable investigation
+        Service-->>Client: 201 + guidance + eligible case type
+    else Provider unavailable
+        Provider--xService: Failure
+        Service-->>Client: 503 — no investigation persisted
+    end
+
+    Client->>API: POST /api/support-cases + Idempotency-Key
+    API->>Service: TenantId + key + request
+    Service->>Service: SHA-256 request fingerprint
+    Service->>Database: Find case by tenant + key
+    alt Existing key
+        Service-->>Client: 200 same body / 409 different body
+    else New key
+        Service->>Database: Insert eligible PENDING case and commit
+        Note over Service,Database: UNIQUE tenant + key resolves concurrent inserts
+        Service->>Notifier: Send committed case ID
+        alt Notification succeeds
+            Service->>Database: Mark SENT
+        else Notification fails
+            Service->>Database: Mark FAILED
+        end
+        Service-->>Client: 201 durable case
+    end
+```
 
 The application is one modular monolith organized by feature:
 
@@ -312,17 +379,17 @@ Use environment-specific secrets outside the local demo profile. The application
 - **No Lombok:** explicit constructors and getters keep the small domain model transparent.
 - **Java 17 / Boot 3.x:** retained to match the assignment baseline rather than upgrading the core deliverable.
 
-## Future work
+## Planned integrations
 
-### Optional AI / voice integration
+### AI / voice integration
 
-Asterisk or another voice gateway can be added later as a separate adapter:
+The next product integration adds Asterisk or another voice gateway as an adapter:
 
 ```text
 Caller → Voice gateway / AI orchestration → Existing authenticated HTTP API
 ```
 
-The adapter should reuse the same account, investigation, and support-case rules rather than accessing the database directly. It must preserve tenant context and supply an idempotency key derived from the conversation and logical operation. Voice infrastructure, prompts, speech services, and AI credentials are intentionally outside the core assignment.
+The adapter will reuse the same account, investigation, and support-case rules rather than accessing the database directly. It will preserve tenant context, require confirmation before case creation, and supply an idempotency key derived from the conversation and logical operation. Deterministic telephony and AI test doubles will make the complete conversation flow reproducible in tests.
 
 ### Arconia / Spring Boot 4 showcase
 
