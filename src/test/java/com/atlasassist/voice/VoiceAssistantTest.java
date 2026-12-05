@@ -6,6 +6,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.atlasassist.account.AccountService;
+import com.atlasassist.investigation.PaymentInvestigationService;
 import com.atlasassist.shared.security.TenantId;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
@@ -26,9 +28,11 @@ class VoiceAssistantTest {
         ChatModel chatModel = mock(ChatModel.class);
         when(chatModel.call(any(Prompt.class))).thenAnswer(invocation -> new ChatResponse(
                 List.of(new Generation(new AssistantMessage("Please provide the payment reference.")))));
-        VoiceBackendClient backendClient = mock(VoiceBackendClient.class);
         PaymentInvestigationTools tools = new PaymentInvestigationTools(
-                backendClient, new ObjectMapper(), TenantId.TENANT_A);
+                mock(AccountService.class),
+                mock(PaymentInvestigationService.class),
+                new ObjectMapper(),
+                TenantId.TENANT_A);
         VoiceAssistant voiceAssistant = new VoiceAssistant(ChatClient.builder(chatModel));
 
         String reply = voiceAssistant.respond("TENANT_A:call-001", "My account is ACC-1001", tools);

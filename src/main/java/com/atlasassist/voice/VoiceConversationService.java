@@ -1,9 +1,13 @@
 package com.atlasassist.voice;
 
+import com.atlasassist.account.AccountService;
 import com.atlasassist.investigation.CaseType;
 import com.atlasassist.investigation.InvestigationResponse;
+import com.atlasassist.investigation.PaymentInvestigationService;
+import com.atlasassist.shared.error.BaseException;
 import com.atlasassist.shared.security.TenantId;
 import com.atlasassist.supportcase.CreateSupportCaseRequest;
+import com.atlasassist.supportcase.SupportCaseService;
 import com.atlasassist.supportcase.SupportCaseResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
@@ -17,8 +21,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClientException;
 
 @Service
 class VoiceConversationService {
@@ -30,14 +34,22 @@ class VoiceConversationService {
             "no", "no thanks", "cancel", "stop", "do not create it", "don't create it");
 
     private final VoiceAssistant voiceAssistant;
-    private final VoiceBackendClient backendClient;
+    private final AccountService accountService;
+    private final PaymentInvestigationService investigationService;
+    private final SupportCaseService supportCaseService;
     private final ObjectMapper objectMapper;
     private final Map<ConversationKey, Conversation> conversations = new ConcurrentHashMap<>();
 
     VoiceConversationService(
-            VoiceAssistant voiceAssistant, VoiceBackendClient backendClient, ObjectMapper objectMapper) {
+            VoiceAssistant voiceAssistant,
+            AccountService accountService,
+            PaymentInvestigationService investigationService,
+            SupportCaseService supportCaseService,
+            ObjectMapper objectMapper) {
         this.voiceAssistant = voiceAssistant;
-        this.backendClient = backendClient;
+        this.accountService = accountService;
+        this.investigationService = investigationService;
+        this.supportCaseService = supportCaseService;
         this.objectMapper = objectMapper;
     }
 
@@ -61,7 +73,8 @@ class VoiceConversationService {
             String message,
             Conversation conversation,
             ConversationKey key) {
-        PaymentInvestigationTools tools = new PaymentInvestigationTools(backendClient, objectMapper, tenantId);
+        PaymentInvestigationTools tools = new PaymentInvestigationTools(
+                accountService, investigationService, objectMapper, tenantId);
         String modelReply = null;
         RuntimeException modelFailure = null;
         try {
@@ -138,14 +151,14 @@ class VoiceConversationService {
         }
 
         try {
-            SupportCaseResponse supportCase = backendClient.createCase(
-                    tenantId,
+            SupportCaseResponse supportCase = supportCaseService.createCase(
                     caseRequest(investigation),
-                    idempotencyKey(tenantId, conversationId, investigation));
+                    idempotencyKey(tenantId, conversationId, investigation),
+                    tenantId).response();
             conversation.pendingInvestigation = null;
             conversation.createdCase = supportCase;
             return completedConversation(conversationId, supportCase);
-        } catch (RestClientException ex) {
+        } catch (BaseException | DataAccessException ex) {
             return response(
                     conversationId,
                     "I could not create the support case. Say yes to retry, or no to cancel.",

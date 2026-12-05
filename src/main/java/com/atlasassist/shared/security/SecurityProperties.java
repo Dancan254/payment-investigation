@@ -12,14 +12,6 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties("app.security")
 public record SecurityProperties(@NotEmpty List<@Valid TenantProperties> tenants) {
 
-    public String tokenFor(TenantId tenantId) {
-        return tenants.stream()
-                .filter(tenant -> tenant.id() == tenantId)
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("No token configured for " + tenantId))
-                .token();
-    }
-
     public record TenantProperties(@NotNull TenantId id, @NotBlank String token) {
     }
 }

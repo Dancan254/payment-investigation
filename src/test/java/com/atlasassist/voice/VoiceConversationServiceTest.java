@@ -8,13 +8,18 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.atlasassist.account.AccountService;
 import com.atlasassist.investigation.CaseType;
+import com.atlasassist.investigation.CreatePaymentInvestigationRequest;
 import com.atlasassist.investigation.InvestigationResponse;
+import com.atlasassist.investigation.PaymentInvestigationService;
 import com.atlasassist.investigation.PaymentOutcome;
+import com.atlasassist.investigation.PaymentProviderUnavailableException;
 import com.atlasassist.shared.security.TenantId;
-import com.atlasassist.supportcase.CreateSupportCaseRequest;
 import com.atlasassist.supportcase.NotificationStatus;
+import com.atlasassist.supportcase.SupportCaseCreationResult;
 import com.atlasassist.supportcase.SupportCaseResponse;
+import com.atlasassist.supportcase.SupportCaseService;
 import com.atlasassist.supportcase.SupportCaseStatus;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
@@ -25,9 +30,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.client.HttpServerErrorException;
-import org.springframework.web.client.ResourceAccessException;
+import org.springframework.dao.DataAccessResourceFailureException;
 
 @ExtendWith(MockitoExtension.class)
 class VoiceConversationServiceTest {
@@ -42,14 +45,24 @@ class VoiceConversationServiceTest {
     private VoiceAssistant voiceAssistant;
 
     @Mock
-    private VoiceBackendClient backendClient;
+    private AccountService accountService;
+
+    @Mock
+    private PaymentInvestigationService investigationService;
+
+    @Mock
+    private SupportCaseService supportCaseService;
 
     private VoiceConversationService conversationService;
 
     @BeforeEach
     void setUp() {
         conversationService = new VoiceConversationService(
-                voiceAssistant, backendClient, new ObjectMapper().findAndRegisterModules());
+                voiceAssistant,
+                accountService,
+                investigationService,
+                supportCaseService,
+                new ObjectMapper().findAndRegisterModules());
     }
 
     @Test
@@ -60,15 +73,15 @@ class VoiceConversationServiceTest {
 
         assertThat(response.reply()).isEqualTo("What is the account number?");
         assertThat(response.stage()).isEqualTo(VoiceConversationStage.GATHERING_DETAILS);
-        verify(backendClient, never()).createCase(any(), any(), anyString());
+        verify(supportCaseService, never()).createCase(any(), anyString(), any());
     }
 
     @Test
     void createsCaseOnlyAfterExplicitConfirmation() {
         InvestigationResponse investigation = eligibleInvestigation();
         SupportCaseResponse supportCase = supportCase();
-        when(backendClient.investigate(TenantId.TENANT_A, ACCOUNT, REFERENCE)).thenReturn(investigation);
-        when(backendClient.createCase(eq(TenantId.TENANT_A), any(), anyString())).thenReturn(supportCase);
+        when(investigationService.investigate(any(CreatePaymentInvestigationRequest.class), eq(TenantId.TENANT_A))).thenReturn(investigation);
+        when(supportCaseService.createCase(any(), anyString(), eq(TenantId.TENANT_A))).thenReturn(new SupportCaseCreationResult(supportCase, true));
         investigateThroughTool();
 
         VoiceConversationResponse offered = conversationService.handle(
@@ -78,7 +91,7 @@ class VoiceConversationServiceTest {
         assertThat(offered.stage()).isEqualTo(VoiceConversationStage.AWAITING_CASE_CONFIRMATION);
         assertThat(offered.reply()).contains(investigation.guidance()).contains("yes or no");
         assertThat(unclear.stage()).isEqualTo(VoiceConversationStage.AWAITING_CASE_CONFIRMATION);
-        verify(backendClient, never()).createCase(any(), any(), anyString());
+        verify(supportCaseService, never()).createCase(any(), anyString(), any());
 
         VoiceConversationResponse created = conversationService.handle(TenantId.TENANT_A, CONVERSATION_ID, "yes");
         VoiceConversationResponse repeated = conversationService.handle(TenantId.TENANT_A, CONVERSATION_ID, "yes");
@@ -86,12 +99,12 @@ class VoiceConversationServiceTest {
         assertThat(created.stage()).isEqualTo(VoiceConversationStage.CASE_CREATED);
         assertThat(created.caseId()).isEqualTo(CASE_ID);
         assertThat(repeated.caseId()).isEqualTo(CASE_ID);
-        verify(backendClient).createCase(eq(TenantId.TENANT_A), any(), anyString());
+        verify(supportCaseService).createCase(any(), anyString(), eq(TenantId.TENANT_A));
     }
 
     @Test
     void declinesCaseCreationWithoutCallingTheBackend() {
-        when(backendClient.investigate(TenantId.TENANT_A, ACCOUNT, REFERENCE)).thenReturn(eligibleInvestigation());
+        when(investigationService.investigate(any(CreatePaymentInvestigationRequest.class), eq(TenantId.TENANT_A))).thenReturn(eligibleInvestigation());
         investigateThroughTool();
         conversationService.handle(TenantId.TENANT_A, CONVERSATION_ID, "investigate");
 
@@ -99,15 +112,15 @@ class VoiceConversationServiceTest {
 
         assertThat(response.stage()).isEqualTo(VoiceConversationStage.GATHERING_DETAILS);
         assertThat(response.reply()).contains("No support case was created");
-        verify(backendClient, never()).createCase(any(), any(), anyString());
+        verify(supportCaseService, never()).createCase(any(), anyString(), any());
     }
 
     @Test
     void usesSameIdempotencyKeyWhenCreationIsRetried() {
-        when(backendClient.investigate(TenantId.TENANT_A, ACCOUNT, REFERENCE)).thenReturn(eligibleInvestigation());
-        when(backendClient.createCase(eq(TenantId.TENANT_A), any(), anyString()))
-                .thenThrow(new ResourceAccessException("timeout"))
-                .thenReturn(supportCase());
+        when(investigationService.investigate(any(CreatePaymentInvestigationRequest.class), eq(TenantId.TENANT_A))).thenReturn(eligibleInvestigation());
+        when(supportCaseService.createCase(any(), anyString(), eq(TenantId.TENANT_A)))
+                .thenThrow(new DataAccessResourceFailureException("database timeout"))
+                .thenReturn(new SupportCaseCreationResult(supportCase(), true));
         investigateThroughTool();
         conversationService.handle(TenantId.TENANT_A, CONVERSATION_ID, "investigate");
 
@@ -117,8 +130,8 @@ class VoiceConversationServiceTest {
         assertThat(failed.stage()).isEqualTo(VoiceConversationStage.AWAITING_CASE_CONFIRMATION);
         assertThat(retried.caseId()).isEqualTo(CASE_ID);
         ArgumentCaptor<String> keys = ArgumentCaptor.forClass(String.class);
-        verify(backendClient, org.mockito.Mockito.times(2))
-                .createCase(eq(TenantId.TENANT_A), any(), keys.capture());
+        verify(supportCaseService, org.mockito.Mockito.times(2))
+                .createCase(any(), keys.capture(), eq(TenantId.TENANT_A));
         assertThat(keys.getAllValues().get(0)).isEqualTo(keys.getAllValues().get(1));
         assertThat(keys.getValue()).startsWith("voice-").hasSize(70);
     }
@@ -134,27 +147,27 @@ class VoiceConversationServiceTest {
                 "Payment was applied successfully.",
                 null,
                 Instant.parse("2026-01-01T00:00:00Z"));
-        when(backendClient.investigate(TenantId.TENANT_A, ACCOUNT, REFERENCE)).thenReturn(investigation);
+        when(investigationService.investigate(any(CreatePaymentInvestigationRequest.class), eq(TenantId.TENANT_A))).thenReturn(investigation);
         investigateThroughTool();
 
         VoiceConversationResponse response = conversationService.handle(TenantId.TENANT_A, CONVERSATION_ID, "investigate");
 
         assertThat(response.stage()).isEqualTo(VoiceConversationStage.GATHERING_DETAILS);
         assertThat(response.reply()).contains("demo-token").doesNotContain("Would you like");
-        verify(backendClient, never()).createCase(any(), any(), anyString());
+        verify(supportCaseService, never()).createCase(any(), anyString(), any());
     }
 
     @Test
     void providerFailureDoesNotBecomeAMissingPaymentOrCaseOffer() {
-        when(backendClient.investigate(TenantId.TENANT_A, ACCOUNT, REFERENCE))
-                .thenThrow(new HttpServerErrorException(HttpStatus.SERVICE_UNAVAILABLE));
+        when(investigationService.investigate(any(CreatePaymentInvestigationRequest.class), eq(TenantId.TENANT_A)))
+                .thenThrow(new PaymentProviderUnavailableException());
         investigateThroughTool();
 
         VoiceConversationResponse response = conversationService.handle(TenantId.TENANT_A, CONVERSATION_ID, "investigate");
 
         assertThat(response.stage()).isEqualTo(VoiceConversationStage.GATHERING_DETAILS);
         assertThat(response.reply()).contains("provider is temporarily unavailable");
-        verify(backendClient, never()).createCase(any(), any(), anyString());
+        verify(supportCaseService, never()).createCase(any(), anyString(), any());
     }
 
     @Test
@@ -169,7 +182,7 @@ class VoiceConversationServiceTest {
 
     @Test
     void sameConversationIdHasIndependentTenantState() {
-        when(backendClient.investigate(TenantId.TENANT_A, ACCOUNT, REFERENCE)).thenReturn(eligibleInvestigation());
+        when(investigationService.investigate(any(CreatePaymentInvestigationRequest.class), eq(TenantId.TENANT_A))).thenReturn(eligibleInvestigation());
         investigateThroughTool();
         conversationService.handle(TenantId.TENANT_A, CONVERSATION_ID, "investigate");
         when(voiceAssistant.respond(anyString(), eq("yes"), any())).thenReturn("What is the payment reference?");
@@ -178,7 +191,7 @@ class VoiceConversationServiceTest {
 
         assertThat(tenantB.stage()).isEqualTo(VoiceConversationStage.GATHERING_DETAILS);
         verify(voiceAssistant).respond(eq("TENANT_B:" + CONVERSATION_ID), eq("yes"), any());
-        verify(backendClient, never()).createCase(any(), any(), anyString());
+        verify(supportCaseService, never()).createCase(any(), anyString(), any());
     }
 
     private void investigateThroughTool() {

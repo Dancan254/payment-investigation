@@ -11,9 +11,25 @@ services:
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-not-configured}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
       DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
+      DEEPSEEK_TTS_VOICE: ${DEEPSEEK_TTS_VOICE:-stella}
+      ASTERISK_ENABLED: "true"
+      VOICE_TENANT_ID: ${VOICE_TENANT_ID:-TENANT_A}
+      VOICE_AUDIO_DIRECTORY: /var/lib/asterisk/recordings
+    volumes:
+      - voice_audio:/var/lib/asterisk/recordings
     depends_on:
       postgres:
         condition: service_healthy
+
+  asterisk:
+    build: ./asterisk
+    ports:
+      - "5060:5060/udp"
+      - "10000-10010:10000-10010/udp"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - voice_audio:/var/lib/asterisk/recordings
 
   postgres:
     image: postgres:17-alpine
@@ -31,3 +47,4 @@ services:
 
 volumes:
   postgres_data:
+  voice_audio:

@@ -1,25 +1,32 @@
 package com.atlasassist.voice;
 
+import com.atlasassist.account.AccountService;
+import com.atlasassist.investigation.CreatePaymentInvestigationRequest;
 import com.atlasassist.investigation.InvestigationResponse;
+import com.atlasassist.investigation.PaymentInvestigationService;
+import com.atlasassist.shared.error.BaseException;
 import com.atlasassist.shared.security.TenantId;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestClientResponseException;
 
 final class PaymentInvestigationTools {
 
-    private final VoiceBackendClient backendClient;
+    private final AccountService accountService;
+    private final PaymentInvestigationService investigationService;
     private final ObjectMapper objectMapper;
     private final TenantId tenantId;
     private InvestigationResponse investigation;
     private String failure;
 
     PaymentInvestigationTools(
-            VoiceBackendClient backendClient, ObjectMapper objectMapper, TenantId tenantId) {
-        this.backendClient = backendClient;
+            AccountService accountService,
+            PaymentInvestigationService investigationService,
+            ObjectMapper objectMapper,
+            TenantId tenantId) {
+        this.accountService = accountService;
+        this.investigationService = investigationService;
         this.objectMapper = objectMapper;
         this.tenantId = tenantId;
     }
@@ -29,15 +36,11 @@ final class PaymentInvestigationTools {
     public String getAccount(
             @ToolParam(description = "Customer account number, for example ACC-1001") String accountNumber) {
         try {
-            String account = json(backendClient.getAccount(tenantId, accountNumber));
+            String account = json(accountService.getAccount(accountNumber, tenantId));
             failure = null;
             return "Account facts: " + account;
-        } catch (RestClientResponseException ex) {
-            return fail(ex.getStatusCode().value() == 404
-                    ? "That account could not be found. Please check the account number."
-                    : "The account service could not complete the lookup. Please try again.");
-        } catch (RestClientException ex) {
-            return fail("The account service is temporarily unavailable. Please try again.");
+        } catch (BaseException ex) {
+            return fail("That account could not be found. Please check the account number.");
         }
     }
 
@@ -47,20 +50,18 @@ final class PaymentInvestigationTools {
             @ToolParam(description = "Customer account number, for example ACC-1001") String accountNumber,
             @ToolParam(description = "Payment reference, for example PAY-APPLIED-NO-TOKEN") String paymentReference) {
         try {
-            investigation = backendClient.investigate(tenantId, accountNumber, paymentReference);
+            investigation = investigationService.investigate(
+                    new CreatePaymentInvestigationRequest(accountNumber, paymentReference), tenantId);
             failure = null;
             return "Verified investigation facts: " + json(investigation);
-        } catch (RestClientResponseException ex) {
+        } catch (BaseException ex) {
             investigation = null;
-            return fail(switch (ex.getStatusCode().value()) {
-                case 404 -> "The account could not be found. Please check the account number.";
-                case 503 -> "The payment provider is temporarily unavailable. Please try again later; "
+            return fail(switch (ex.getKind()) {
+                case NOT_FOUND -> "The account could not be found. Please check the account number.";
+                case UNAVAILABLE -> "The payment provider is temporarily unavailable. Please try again later; "
                         + "this does not mean the payment is missing.";
                 default -> "The payment investigation could not be completed. Please check the details and try again.";
             });
-        } catch (RestClientException ex) {
-            investigation = null;
-            return fail("The payment investigation service is temporarily unavailable. Please try again.");
         }
     }
 

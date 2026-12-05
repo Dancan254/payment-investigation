@@ -35,7 +35,6 @@ class VoiceConversationEndToEndIntegrationTest {
     @DynamicPropertySource
     static void voiceBackendProperties(DynamicPropertyRegistry registry) {
         registry.add("server.port", () -> PORT);
-        registry.add("app.voice.backend-base-url", () -> "http://localhost:" + PORT);
     }
 
     @Autowired
