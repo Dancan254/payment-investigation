@@ -6,7 +6,9 @@ COPY src ./src
 RUN ./mvnw package -DskipTests
 
 FROM eclipse-temurin:17-jre-alpine
-RUN addgroup -S app && adduser -S app -G app
+RUN addgroup -S app && adduser -S app -G app \
+    && mkdir -p /var/lib/asterisk/recordings \
+    && chmod 0777 /var/lib/asterisk/recordings
 WORKDIR /app
 COPY --from=builder /app/target/*.jar app.jar
 USER app

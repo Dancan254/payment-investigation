@@ -1,6 +1,14 @@
 spring:
   application:
     name: payment-investigation
+  ai:
+    openai:
+      api-key: ${DEEPSEEK_API_KEY:not-configured}
+      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+      chat:
+        options:
+          model: ${DEEPSEEK_MODEL:deepseek-chat}
+          temperature: 0.0
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/atlas_assist}
     username: ${DATABASE_USERNAME:atlas}
@@ -20,6 +28,16 @@ springdoc:
     path: /swagger-ui.html
 
 app:
+  voice:
+    deepseek:
+      api-key: ${DEEPSEEK_API_KEY:not-configured}
+      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+      voice-id: ${DEEPSEEK_TTS_VOICE:stella}
+    asterisk:
+      enabled: ${ASTERISK_ENABLED:false}
+      port: ${ASTERISK_PORT:4573}
+      tenant-id: ${VOICE_TENANT_ID:TENANT_A}
+      audio-directory: ${VOICE_AUDIO_DIRECTORY:/tmp/atlas-assist-voice}
   security:
     tenants:
       - id: TENANT_A

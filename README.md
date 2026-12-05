@@ -1,6 +1,6 @@
 # Atlas Assist — Payment Investigation
 
-A tenant-scoped backend for looking up accounts, investigating payments, and creating resilient support cases. Built as a small Spring Boot modular monolith with deterministic mock integrations and PostgreSQL-backed consistency.
+A tenant-scoped backend for looking up accounts, investigating payments, and creating resilient support cases, with a DeepSeek-powered Asterisk/Zoiper voice demo. Built as a small Spring Boot modular monolith with deterministic mock integrations and PostgreSQL-backed consistency.
 
 ## Architecture
 
@@ -17,6 +17,8 @@ A tenant-scoped backend for looking up accounts, investigating payments, and cre
 - Java 17 and Spring Boot 3.5
 - Maven Wrapper
 - Spring Web, Validation, Data JPA, and Security
+- Spring AI 1.1 with DeepSeek chat, ASR, and TTS
+- Asterisk FastAGI and Zoiper for the local voice call
 - PostgreSQL 17 and Flyway
 - SpringDoc OpenAPI / Swagger UI
 - JUnit 5, Testcontainers, and Docker Compose
@@ -31,12 +33,20 @@ A tenant-scoped backend for looking up accounts, investigating payments, and cre
 
 ### Run everything in Docker
 
+The core API needs no AI credentials. To use the voice conversation endpoint, set your DeepSeek key in the shell first; Compose passes it to the application without storing it in the repository:
+
+```bash
+export DEEPSEEK_API_KEY="your-deepseek-api-key"
+```
+
+Then start the application, PostgreSQL, and Asterisk:
+
 ```bash
 docker compose up --build -d
 docker compose ps
 ```
 
-The application container waits for PostgreSQL to become healthy. Both containers use the private Compose network, so PostgreSQL does not need a host port and cannot conflict with another local PostgreSQL installation.
+The application container waits for PostgreSQL to become healthy. PostgreSQL stays on the private Compose network, so it does not need a host port and cannot conflict with another local PostgreSQL installation. Asterisk exposes SIP on UDP port `5060` and RTP on UDP ports `10000` through `10010` for Zoiper.
 
 Stop the application without deleting the database volume:
 
@@ -58,7 +68,7 @@ The override publishes PostgreSQL only on `127.0.0.1:15432`. Then start the appl
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-The local profile connects to `localhost:15432` automatically. Flyway creates the schema and seeds two demo accounts at startup. The application listens on `http://localhost:8080`.
+The local profile connects to `localhost:15432` automatically. Flyway creates the schema and seeds two demo accounts at startup. The application listens on `http://localhost:8080`. Set `DEEPSEEK_API_KEY` in the same shell before startup if you want to call the voice endpoint.
 
 To use a different host port, set `POSTGRES_PORT` for Compose and `DATABASE_URL` for the application to matching values.
 
@@ -116,6 +126,7 @@ The raw OpenAPI document is available at `http://localhost:8080/v3/api-docs`.
 | `POST /api/support-cases` | `201`; `200` on replay | `400`, `401`, `404`, `409` |
 | `GET /api/support-cases/{caseId}` | `200` | `401`, `404` |
 | `GET /api/support-cases?page=0&size=20` | `200` | `400`, `401` |
+| `POST /api/voice/conversations/{conversationId}/messages` | `200` | `400`, `401` |
 
 Errors use `application/problem+json`. Validation failures include field-specific errors.
 
@@ -242,6 +253,48 @@ curl "$BASE_URL/api/support-cases?page=0&size=20" \
 
 Pagination is zero-based, defaults to size 20, and is capped at 100. Cases are ordered by `createdAt DESC, id DESC` for deterministic ordering. Every query is tenant-scoped.
 
+### Converse with the AI voice backend
+
+Set `DEEPSEEK_API_KEY` before starting the application. The endpoint accepts transcribed caller messages from external adapters. The in-process Asterisk adapter calls the same conversation service directly, without loopback HTTP.
+
+Start a conversation with a stable call identifier:
+
+```bash
+curl -X POST "$BASE_URL/api/voice/conversations/demo-call-001/messages" \
+  -H "Authorization: Bearer $TENANT_A" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": "Investigate payment PAY-APPLIED-NO-TOKEN for account ACC-1001"
+  }'
+```
+
+DeepSeek uses Spring AI tool calling to invoke the existing account and investigation services. When the investigation is eligible, the response has stage `AWAITING_CASE_CONFIRMATION` and includes the `investigationId`. The assistant asks for confirmation:
+
+```json
+{
+  "conversationId": "demo-call-001",
+  "reply": "Payment was applied without a token; a review is required. Would you like me to create a support case? Please say yes or no.",
+  "stage": "AWAITING_CASE_CONFIRMATION",
+  "investigationId": "a-real-investigation-uuid",
+  "caseId": null
+}
+```
+
+Confirm explicitly with the same conversation ID:
+
+```bash
+curl -X POST "$BASE_URL/api/voice/conversations/demo-call-001/messages" \
+  -H "Authorization: Bearer $TENANT_A" \
+  -H "Content-Type: application/json" \
+  -d '{"message":"yes"}'
+```
+
+Only a recognized confirmation creates the case. The server—not the model—derives an idempotency key from the tenant, conversation ID, and investigation ID. Retrying after a lost response therefore replays the same logical case creation. Saying `no` cancels the offer, while an unclear response leaves it pending.
+
+External requests derive the tenant from their bearer token; Asterisk calls use the server-configured `VOICE_TENANT_ID`. Both paths pass that tenant to the same services. The model never receives tenant tokens and cannot select a tenant. Investigation results and case-creation responses are rendered from verified backend data rather than model-generated claims.
+
+Spring AI keeps a bounded 20-message conversation history in memory; pending confirmations are also held in memory for this single-instance local demo. Restarting the application clears conversation state, while PostgreSQL preserves any cases already created. A distributed deployment would move conversation state to shared persistent storage.
+
 ## Design details
 
 The application is one modular monolith organized by feature:
@@ -251,6 +304,7 @@ com.atlasassist
 ├── account          Account lookup
 ├── investigation    Provider boundary, payment rules, investigation persistence
 ├── supportcase      Eligibility, idempotency, notification, and case queries
+├── voice            Spring AI orchestration, DeepSeek speech, and Asterisk FastAGI
 └── shared           Security, configuration, and problem responses
 ```
 
@@ -306,6 +360,9 @@ Tests require Docker because PostgreSQL integration tests use Testcontainers. Th
 - Real concurrent same-key inserts producing one case and one notification
 - Notification failure preserving a retrievable `FAILED` case
 - OpenAPI security, examples, and error responses
+- Voice confirmation, tenant separation, stable retry keys, and failure handling
+- Spring AI conversation memory and direct voice-to-service interactions
+- DeepSeek ASR/TTS requests and the synchronous Asterisk FastAGI call protocol
 
 Build and run the executable JAR directly:
 
@@ -325,6 +382,13 @@ Start PostgreSQL with `compose.local.yaml` as shown above. The local application
 | `DATABASE_PASSWORD` | `atlas` |
 | `TENANT_A_TOKEN` | Local profile: `atlas-assist-tenant-a` |
 | `TENANT_B_TOKEN` | Local profile: `atlas-assist-tenant-b` |
+| `DEEPSEEK_API_KEY` | Required for live voice conversations; tests use model doubles |
+| `DEEPSEEK_BASE_URL` | Default `https://api.deepseek.com` |
+| `DEEPSEEK_MODEL` | Default `deepseek-chat` |
+| `DEEPSEEK_TTS_VOICE` | DeepSeek voice: `stella` (default) or `tide` |
+| `VOICE_TENANT_ID` | Server-bound voice-call tenant; default `TENANT_A` |
+| `ASTERISK_ENABLED` | Enables FastAGI outside Compose; default `false`, Compose sets `true` |
+| `VOICE_AUDIO_DIRECTORY` | Shared call-audio directory; Compose uses the `voice_audio` volume |
 | `POSTGRES_PORT` | Local-development host port; default `15432` |
 
 Use environment-specific secrets outside the local demo profile. The application uses `ddl-auto: validate`; Flyway owns schema changes.
@@ -338,14 +402,44 @@ Use environment-specific secrets outside the local demo profile. The application
 - **No Lombok:** explicit constructors and getters keep the small domain model transparent.
 - **Java 17 / Boot 3.x:** retained to match the assignment baseline rather than upgrading the core deliverable.
 
-## Planned integrations
+## Asterisk and Zoiper voice demo
 
-### AI / voice integration
-
-The next product integration adds Asterisk or another voice gateway as an adapter:
+The Compose stack connects the complete phone-call flow:
 
 ```text
-Caller → Voice gateway / AI orchestration → Existing authenticated HTTP API
+Zoiper → Asterisk FastAGI → DeepSeek ASR
+       → Spring AI conversation service → DeepSeek chat + existing business services
+       → DeepSeek TTS → Asterisk playback → Caller
 ```
 
-The adapter will reuse the same account, investigation, and support-case rules rather than accessing the database directly. It will preserve tenant context, require confirmation before case creation, and supply an idempotency key derived from the conversation and logical operation. Deterministic telephony and AI test doubles will make the complete conversation flow reproducible in tests.
+One `DEEPSEEK_API_KEY` is used for chat, speech recognition, and speech synthesis. DeepSeek ASR and TTS calls are billed separately; automated tests replace them with deterministic doubles.
+
+### Connect Zoiper
+
+1. Start the stack with `DEEPSEEK_API_KEY` set as shown in Quick start.
+2. Create a SIP account in Zoiper using these local-demo values:
+
+   | Setting | Value |
+   | --- | --- |
+   | Username | `1000` |
+   | Password | `atlas-demo-password` |
+   | Domain / server | `localhost` |
+   | Transport | UDP |
+   | Port | `5060` |
+
+   Use the computer's LAN address instead of `localhost` if Zoiper runs on another device. The simplest demo runs Zoiper on the same computer as Docker.
+
+3. Dial extension **`7000`**.
+4. When prompted, provide account `ACC-1001` and reference `PAY-APPLIED-NO-TOKEN`.
+5. Listen to the verified result and say **yes** to create the case, or **no** to decline.
+
+The call is bound to `VOICE_TENANT_ID`, which defaults to `TENANT_A`. Spoken details never authenticate the caller. Set `VOICE_TENANT_ID=TENANT_B` before startup to use tenant B and account `ACC-2001` instead. `DEEPSEEK_TTS_VOICE` accepts `stella` or `tide`.
+
+Asterisk records at most 12 seconds per turn and stops after two seconds of silence. The adapter plays each verified reply before listening again and ends the call after case creation. DeepSeek's raw 24 kHz PCM output is stored as Asterisk-native `.sln24` audio, so no FFmpeg or separate audio-conversion tool is needed. `asterisk/extensions.conf` records the complete call through MixMonitor. To copy the demo recordings to the host:
+
+```bash
+mkdir -p recordings
+docker compose cp asterisk:/var/lib/asterisk/recordings/. ./recordings
+```
+
+The synchronous FastAGI design deliberately avoids streaming audio, WebSockets, and a second orchestration service. It is a small local demonstration, not a production telephony deployment.
