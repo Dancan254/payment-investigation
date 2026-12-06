@@ -9,7 +9,8 @@ import static org.mockito.Mockito.when;
 import com.atlasassist.account.AccountService;
 import com.atlasassist.investigation.PaymentInvestigationService;
 import com.atlasassist.shared.security.TenantId;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -19,6 +20,7 @@ import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 
 class VoiceAssistantTest {
@@ -26,12 +28,13 @@ class VoiceAssistantTest {
     @Test
     void usesSystemGuardrailsAndRetainsConversationMemory() {
         ChatModel chatModel = mock(ChatModel.class);
+        when(chatModel.getOptions()).thenReturn(ChatOptions.builder().build());
         when(chatModel.call(any(Prompt.class))).thenAnswer(invocation -> new ChatResponse(
-                List.of(new Generation(new AssistantMessage("Please provide the payment reference.")))));
+                List.of(new Generation(AssistantMessage.builder().content("Please provide the payment reference.").build()))));
         PaymentInvestigationTools tools = new PaymentInvestigationTools(
                 mock(AccountService.class),
                 mock(PaymentInvestigationService.class),
-                new ObjectMapper(),
+                new JsonMapper(),
                 TenantId.TENANT_A);
         VoiceAssistant voiceAssistant = new VoiceAssistant(ChatClient.builder(chatModel));
 

@@ -9,7 +9,7 @@ import com.atlasassist.shared.security.TenantId;
 import com.atlasassist.supportcase.CreateSupportCaseRequest;
 import com.atlasassist.supportcase.SupportCaseService;
 import com.atlasassist.supportcase.SupportCaseResponse;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
