@@ -18,7 +18,7 @@
     <description>Tenant-isolated payment investigation and support case service</description>
 
     <properties>
-        <java.version>17</java.version>
+        <java.version>25</java.version>
         <springdoc.version>3.2.1</springdoc.version>
         <spring-ai.version>2.1.0</spring-ai.version>
     </properties>

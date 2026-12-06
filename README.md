@@ -14,10 +14,10 @@ A tenant-scoped backend for looking up accounts, investigating payments, and cre
 
 ## Technology
 
-- Java 17 and Spring Boot 3.5
+- Java 25 and Spring Boot 4.2
 - Maven Wrapper
 - Spring Web, Validation, Data JPA, and Security
-- Spring AI 1.1 with DeepSeek chat, ASR, and TTS
+- Spring AI 2.1 with DeepSeek chat, ASR, and TTS
 - Asterisk FastAGI and Zoiper for the local voice call
 - PostgreSQL 17 and Flyway
 - SpringDoc OpenAPI / Swagger UI
@@ -27,7 +27,7 @@ A tenant-scoped backend for looking up accounts, investigating payments, and cre
 
 ### Prerequisites
 
-- Java 17 or newer
+- Java 25 or newer (SDKMAN! users can run `sdk env`)
 - Docker with Docker Compose
 - No separate Maven installation is required
 
@@ -400,7 +400,7 @@ Use environment-specific secrets outside the local demo profile. The application
 - **Offset pagination:** appropriate for the required small API, with stable ordering and a matching index.
 - **No retry scheduler or queue:** notification status records failure honestly without inventing infrastructure.
 - **No Lombok:** explicit constructors and getters keep the small domain model transparent.
-- **Java 17 / Boot 3.x:** retained to match the assignment baseline rather than upgrading the core deliverable.
+- **Modernization branch:** Java 25 / Boot 4.2 is isolated here; `main` retains the Java 17 / Boot 3.5 assignment baseline.
 
 ## Asterisk and Zoiper voice demo
 
