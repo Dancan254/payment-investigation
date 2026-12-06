@@ -10,7 +10,7 @@ This branch modernizes the application without changing the assignment baseline 
 | SpringDoc | 2.10.1 | 3.2.1 |
 | Testcontainers | 1.x coordinates | 2.0.5 |
 
-Open the [standalone ProofCommit evidence pack](evidence-pack.html) in a browser. Its machine-readable inputs are under [`proofcommit/`](proofcommit/), and the live Compose results are summarized in [`runtime-smoke.json`](runtime-smoke.json).
+Generated ProofCommit packs, raw JSON, and build logs remain local artifacts rather than repository source.
 
 ## Migration sequence
 
@@ -21,7 +21,7 @@ Each framework hop has its own commit, dry run, applied migration, and verificat
 3. Spring Boot 4.1.3 to 4.2.0 with `io.arconia.rewrite.spring.boot4.UpgradeSpringBoot_4_2`, including Spring AI 2.1.0.
 4. Java 25 compiler, Docker images, SDKMAN! configuration, and GitHub Actions in a separate commit.
 
-Foundry 0.4.0 drove inspection, planning, Arconia 0.19.3 migration execution, verification, diffs, and the HTML pack. Arconia migrations used `io.arconia.migrations:rewrite-spring:1.7.0` and the reviewed ProofCommit 4.1 compatibility recipe. Foundry does not execute Java-version recipes, so the Java 25 configuration change was reviewed and applied directly.
+Foundry 0.4.0 drove inspection, planning, Arconia 0.19.3 migration execution, verification, and before/after diffs. Arconia migrations used `io.arconia.migrations:rewrite-spring:1.7.0` and the reviewed ProofCommit 4.1 compatibility recipe. Foundry does not execute Java-version recipes, so the Java 25 configuration change was reviewed and applied directly.
 
 ## Manual migration fixes
 
@@ -31,7 +31,7 @@ Foundry 0.4.0 drove inspection, planning, Arconia 0.19.3 migration execution, ve
 - Replaced deprecated `TestRestTemplate` with `RestTestClient` and a random port in the real-HTTP voice integration test.
 - Updated Java 25 JDK/JRE images, CI, SDKMAN!, and README requirements.
 
-The first Boot 4.0 application of the recipe is intentionally retained in the evidence as `post-migration-verification-failed`. The targeted fixes above were followed by a passing Boot 4.0 verification; no failing result is presented as successful.
+The first Boot 4.0 recipe application failed verification. The targeted fixes above were followed by a passing Boot 4.0 verification before the next hop.
 
 ## Verification
 
