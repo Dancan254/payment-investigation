@@ -98,6 +98,8 @@ class VoiceConversationServiceTest {
 
         assertThat(created.stage()).isEqualTo(VoiceConversationStage.CASE_CREATED);
         assertThat(created.caseId()).isEqualTo(CASE_ID);
+        assertThat(created.reply()).isEqualTo("Your support case has been created successfully. "
+                + "Case status is OPEN. Notification status is SENT.");
         assertThat(repeated.caseId()).isEqualTo(CASE_ID);
         verify(supportCaseService).createCase(any(), anyString(), eq(TenantId.TENANT_A));
     }

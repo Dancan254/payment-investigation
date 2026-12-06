@@ -171,7 +171,7 @@ class VoiceConversationService {
     private VoiceConversationResponse completedConversation(String conversationId, SupportCaseResponse supportCase) {
         return response(
                 conversationId,
-                "Support case " + supportCase.caseId() + " is " + supportCase.status()
+                "Your support case has been created successfully. Case status is " + supportCase.status()
                         + ". Notification status is " + supportCase.notificationStatus() + ".",
                 VoiceConversationStage.CASE_CREATED,
                 supportCase.investigationId(),

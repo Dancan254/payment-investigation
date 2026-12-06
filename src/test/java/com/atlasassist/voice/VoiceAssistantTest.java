@@ -47,6 +47,7 @@ class VoiceAssistantTest {
                         .isInstanceOf(SystemMessage.class)
                         .extracting(SystemMessage.class::cast)
                         .satisfies(system -> assertThat(system.getText())
+                                .contains("Always respond in English")
                                 .contains("Never invent")
                                 .contains("Never claim that a support case was created")));
         assertThat(prompts.getAllValues().get(1).getInstructions())
