@@ -21,7 +21,7 @@ import com.atlasassist.investigation.PaymentInvestigation;
 import com.atlasassist.investigation.PaymentInvestigationRepository;
 import com.atlasassist.investigation.PaymentOutcome;
 import com.atlasassist.shared.security.TenantId;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -90,7 +90,7 @@ class SupportCaseApiIntegrationTest extends BaseIntegrationTest {
                 .andExpect(jsonPath("$.createdAt").isNotEmpty())
                 .andReturn().getResponse().getContentAsString();
 
-        UUID caseId = UUID.fromString(objectMapper.readTree(response).get("caseId").asText());
+        UUID caseId = UUID.fromString(objectMapper.readTree(response).get("caseId").asString());
         verify(caseNotifier).send(caseId);
         assertThat(supportCaseRepository.findById(caseId)).hasValueSatisfying(supportCase -> {
             assertThat(supportCase.getTenantId()).isEqualTo(TenantId.TENANT_A);
@@ -145,7 +145,7 @@ class SupportCaseApiIntegrationTest extends BaseIntegrationTest {
                 .andExpect(jsonPath("$.notificationStatus").value("SENT"))
                 .andReturn().getResponse().getContentAsString();
 
-        UUID caseId = UUID.fromString(objectMapper.readTree(response).get("caseId").asText());
+        UUID caseId = UUID.fromString(objectMapper.readTree(response).get("caseId").asString());
         assertThat(supportCaseRepository.findById(caseId)).hasValueSatisfying(supportCase ->
                 assertThat(supportCase.getNotificationStatus()).isEqualTo(NotificationStatus.SENT));
     }
@@ -284,7 +284,7 @@ class SupportCaseApiIntegrationTest extends BaseIntegrationTest {
                 "test-tenant-a-token", investigation.getId(), "Payment help", "Investigate this payment", idempotencyKey)
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        UUID caseId = UUID.fromString(objectMapper.readTree(response).get("caseId").asText());
+        UUID caseId = UUID.fromString(objectMapper.readTree(response).get("caseId").asString());
 
         createCase("test-tenant-a-token", investigation.getId(), "Payment help", "Investigate this payment", idempotencyKey)
                 .andExpect(status().isOk())
@@ -369,7 +369,7 @@ class SupportCaseApiIntegrationTest extends BaseIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.notificationStatus").value("FAILED"))
                 .andReturn().getResponse().getContentAsString();
-        UUID caseId = UUID.fromString(objectMapper.readTree(response).get("caseId").asText());
+        UUID caseId = UUID.fromString(objectMapper.readTree(response).get("caseId").asString());
 
         mockMvc.perform(get("/api/support-cases/{caseId}", caseId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer test-tenant-a-token"))
@@ -442,7 +442,7 @@ class SupportCaseApiIntegrationTest extends BaseIntegrationTest {
         String response = createCase(token, investigation.getId(), "Payment help", "Investigate this payment")
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        return UUID.fromString(objectMapper.readTree(response).get("caseId").asText());
+        return UUID.fromString(objectMapper.readTree(response).get("caseId").asString());
     }
 
     private ResultActions createCase(

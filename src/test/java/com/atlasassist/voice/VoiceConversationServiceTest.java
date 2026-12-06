@@ -21,7 +21,8 @@ import com.atlasassist.supportcase.SupportCaseCreationResult;
 import com.atlasassist.supportcase.SupportCaseResponse;
 import com.atlasassist.supportcase.SupportCaseService;
 import com.atlasassist.supportcase.SupportCaseStatus;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,7 +63,9 @@ class VoiceConversationServiceTest {
                 accountService,
                 investigationService,
                 supportCaseService,
-                new ObjectMapper().findAndRegisterModules());
+                JsonMapper.builder()
+                        .findAndAddModules()
+                        .build());
     }
 
     @Test

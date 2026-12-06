@@ -8,37 +8,24 @@ import static org.mockito.Mockito.when;
 import com.atlasassist.IntegrationTestContainers;
 import com.atlasassist.supportcase.NotificationStatus;
 import com.atlasassist.supportcase.SupportCaseResponse;
-import java.io.IOException;
-import java.net.ServerSocket;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
+@AutoConfigureRestTestClient
 @Import(IntegrationTestContainers.class)
 class VoiceConversationEndToEndIntegrationTest {
 
-    private static final int PORT = availablePort();
-
-    @DynamicPropertySource
-    static void voiceBackendProperties(DynamicPropertyRegistry registry) {
-        registry.add("server.port", () -> PORT);
-    }
-
     @Autowired
-    private TestRestTemplate restTemplate;
+    private RestTestClient restTestClient;
 
     @MockitoBean
     private VoiceAssistant voiceAssistant;
@@ -50,48 +37,45 @@ class VoiceConversationEndToEndIntegrationTest {
             tools.investigatePayment("ACC-1001", "PAY-APPLIED-NO-TOKEN");
             return "Model wording is ignored for verified results";
         });
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth("test-tenant-a-token");
+        VoiceConversationResponse investigation = restTestClient.post()
+                .uri("/api/voice/conversations/call-e2e/messages")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer test-tenant-a-token")
+                .body(new VoiceMessageRequest("Investigate ACC-1001 PAY-APPLIED-NO-TOKEN"))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(VoiceConversationResponse.class)
+                .returnResult()
+                .getResponseBody();
 
-        ResponseEntity<VoiceConversationResponse> investigation = restTemplate.exchange(
-                "/api/voice/conversations/call-e2e/messages",
-                HttpMethod.POST,
-                new HttpEntity<>(new VoiceMessageRequest("Investigate ACC-1001 PAY-APPLIED-NO-TOKEN"), headers),
-                VoiceConversationResponse.class);
+        assertThat(investigation).isNotNull();
+        assertThat(investigation.stage()).isEqualTo(VoiceConversationStage.AWAITING_CASE_CONFIRMATION);
+        assertThat(investigation.investigationId()).isNotNull();
 
-        assertThat(investigation.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(investigation.getBody()).isNotNull();
-        assertThat(investigation.getBody().stage()).isEqualTo(VoiceConversationStage.AWAITING_CASE_CONFIRMATION);
-        assertThat(investigation.getBody().investigationId()).isNotNull();
+        VoiceConversationResponse creation = restTestClient.post()
+                .uri("/api/voice/conversations/call-e2e/messages")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer test-tenant-a-token")
+                .body(new VoiceMessageRequest("yes"))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(VoiceConversationResponse.class)
+                .returnResult()
+                .getResponseBody();
 
-        ResponseEntity<VoiceConversationResponse> creation = restTemplate.exchange(
-                "/api/voice/conversations/call-e2e/messages",
-                HttpMethod.POST,
-                new HttpEntity<>(new VoiceMessageRequest("yes"), headers),
-                VoiceConversationResponse.class);
+        assertThat(creation).isNotNull();
+        assertThat(creation.stage()).isEqualTo(VoiceConversationStage.CASE_CREATED);
+        assertThat(creation.caseId()).isNotNull();
 
-        assertThat(creation.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(creation.getBody()).isNotNull();
-        assertThat(creation.getBody().stage()).isEqualTo(VoiceConversationStage.CASE_CREATED);
-        assertThat(creation.getBody().caseId()).isNotNull();
+        SupportCaseResponse persisted = restTestClient.get()
+                .uri("/api/support-cases/{caseId}", creation.caseId())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer test-tenant-a-token")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(SupportCaseResponse.class)
+                .returnResult()
+                .getResponseBody();
 
-        ResponseEntity<SupportCaseResponse> persisted = restTemplate.exchange(
-                "/api/support-cases/{caseId}",
-                HttpMethod.GET,
-                new HttpEntity<>(headers),
-                SupportCaseResponse.class,
-                creation.getBody().caseId());
-        assertThat(persisted.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(persisted.getBody()).isNotNull();
-        assertThat(persisted.getBody().investigationId()).isEqualTo(investigation.getBody().investigationId());
-        assertThat(persisted.getBody().notificationStatus()).isEqualTo(NotificationStatus.SENT);
-    }
-
-    private static int availablePort() {
-        try (ServerSocket socket = new ServerSocket(0)) {
-            return socket.getLocalPort();
-        } catch (IOException ex) {
-            throw new IllegalStateException("No local port available for voice integration test", ex);
-        }
+        assertThat(persisted).isNotNull();
+        assertThat(persisted.investigationId()).isEqualTo(investigation.investigationId());
+        assertThat(persisted.notificationStatus()).isEqualTo(NotificationStatus.SENT);
     }
 }

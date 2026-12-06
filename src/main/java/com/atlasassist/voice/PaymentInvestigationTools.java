@@ -6,10 +6,10 @@ import com.atlasassist.investigation.InvestigationResponse;
 import com.atlasassist.investigation.PaymentInvestigationService;
 import com.atlasassist.shared.error.BaseException;
 import com.atlasassist.shared.security.TenantId;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
+import tools.jackson.core.JacksonException;
 
 final class PaymentInvestigationTools {
 
@@ -81,7 +81,7 @@ final class PaymentInvestigationTools {
     private String json(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             throw new IllegalStateException("Could not serialize backend response", ex);
         }
     }

@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.atlasassist.BaseIntegrationTest;
 import com.atlasassist.shared.security.TenantId;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -54,7 +54,7 @@ class PaymentInvestigationApiIntegrationTest extends BaseIntegrationTest {
                 .andExpect(jsonPath("$.createdAt").isNotEmpty())
                 .andReturn().getResponse().getContentAsString();
 
-        UUID investigationId = UUID.fromString(objectMapper.readTree(response).get("investigationId").asText());
+        UUID investigationId = UUID.fromString(objectMapper.readTree(response).get("investigationId").asString());
         assertThat(investigationRepository.findById(investigationId)).hasValueSatisfying(investigation -> {
             assertThat(investigation.getTenantId()).isEqualTo(TenantId.TENANT_A);
             assertThat(investigation.getAccountId()).isNotNull();
@@ -81,7 +81,7 @@ class PaymentInvestigationApiIntegrationTest extends BaseIntegrationTest {
                 .andExpect(jsonPath("$.accountNumber").value("ACC-2001"))
                 .andReturn().getResponse().getContentAsString();
 
-        UUID investigationId = UUID.fromString(objectMapper.readTree(response).get("investigationId").asText());
+        UUID investigationId = UUID.fromString(objectMapper.readTree(response).get("investigationId").asString());
         assertThat(investigationRepository.findById(investigationId)).hasValueSatisfying(investigation -> {
             assertThat(investigation.getTenantId()).isEqualTo(TenantId.TENANT_B);
             assertThat(investigation.getAccountId()).isNotNull();
