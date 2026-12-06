@@ -1,0 +1,26 @@
+{
+  "schemaVersion" : "1",
+  "mode" : "dry-run",
+  "operation" : "spring-boot",
+  "target" : "4.2",
+  "recipeName" : "io.arconia.rewrite.spring.boot4.UpgradeSpringBoot_4_2",
+  "recipeLibrary" : "io.arconia.migrations:rewrite-spring",
+  "recipeVersion" : "1.7.0",
+  "arconiaVersion" : "0.19.3",
+  "javaHome" : "/home/champez/.sdkman/candidates/java/25-zulu",
+  "command" : [ "arconia", "rewrite", "run", "--recipe-name", "io.arconia.rewrite.spring.boot4.UpgradeSpringBoot_4_2", "--recipe-library", "io.arconia.migrations:rewrite-spring", "--recipe-version", "1.7.0", "--dry-run" ],
+  "baseline" : {
+    "schemaVersion" : "1",
+    "buildTool" : "maven",
+    "lifecycle" : "verify",
+    "javaHome" : "/home/champez/.sdkman/candidates/java/25-zulu",
+    "command" : [ "/home/champez/hobby_projects/payment-investigation-migration/mvnw", "--batch-mode", "verify" ],
+    "status" : "passed",
+    "exitCode" : 0,
+    "limitations" : [ "Only checks attached to the selected build lifecycle are included.", "Runtime smoke tests, API compatibility, vulnerability scans, and license scans are not inferred unless the project attaches them to this lifecycle." ]
+  },
+  "migrationExitCode" : 0,
+  "verification" : null,
+  "workingTreeUnchangedByDryRun" : true,
+  "status" : "dry-run-completed"
+}

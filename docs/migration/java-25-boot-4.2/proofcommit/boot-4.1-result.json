@@ -1,0 +1,35 @@
+{
+  "schemaVersion" : "1",
+  "mode" : "apply",
+  "operation" : "spring-boot",
+  "target" : "4.1",
+  "recipeName" : "com.proofcommit.migrations.UpgradeSpringBoot_4_1",
+  "recipeLibrary" : "com.proofcommit:proofcommit-recipes",
+  "recipeVersion" : "0.2.0-SNAPSHOT",
+  "arconiaVersion" : "0.19.3",
+  "javaHome" : "/home/champez/.sdkman/candidates/java/25-zulu",
+  "command" : [ "arconia", "rewrite", "run", "--recipe-name", "com.proofcommit.migrations.UpgradeSpringBoot_4_1", "--recipe-library", "com.proofcommit:proofcommit-recipes", "--recipe-version", "0.2.0-SNAPSHOT" ],
+  "baseline" : {
+    "schemaVersion" : "1",
+    "buildTool" : "maven",
+    "lifecycle" : "verify",
+    "javaHome" : "/home/champez/.sdkman/candidates/java/25-zulu",
+    "command" : [ "/home/champez/hobby_projects/payment-investigation-migration/mvnw", "--batch-mode", "verify" ],
+    "status" : "passed",
+    "exitCode" : 0,
+    "limitations" : [ "Only checks attached to the selected build lifecycle are included.", "Runtime smoke tests, API compatibility, vulnerability scans, and license scans are not inferred unless the project attaches them to this lifecycle." ]
+  },
+  "migrationExitCode" : 0,
+  "verification" : {
+    "schemaVersion" : "1",
+    "buildTool" : "maven",
+    "lifecycle" : "verify",
+    "javaHome" : "/home/champez/.sdkman/candidates/java/25-zulu",
+    "command" : [ "/home/champez/hobby_projects/payment-investigation-migration/mvnw", "--batch-mode", "verify" ],
+    "status" : "passed",
+    "exitCode" : 0,
+    "limitations" : [ "Only checks attached to the selected build lifecycle are included.", "Runtime smoke tests, API compatibility, vulnerability scans, and license scans are not inferred unless the project attaches them to this lifecycle." ]
+  },
+  "workingTreeUnchangedByDryRun" : null,
+  "status" : "applied-and-verified"
+}

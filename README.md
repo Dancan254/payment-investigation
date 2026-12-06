@@ -402,6 +402,8 @@ Use environment-specific secrets outside the local demo profile. The application
 - **No Lombok:** explicit constructors and getters keep the small domain model transparent.
 - **Modernization branch:** Java 25 / Boot 4.2 is isolated here; `main` retains the Java 17 / Boot 3.5 assignment baseline.
 
+The [migration report and ProofCommit evidence](docs/migration/java-25-boot-4.2/README.md) document each hop, the manual fixes, and the runtime verification.
+
 ## Asterisk and Zoiper voice demo
 
 The Compose stack connects the complete phone-call flow:

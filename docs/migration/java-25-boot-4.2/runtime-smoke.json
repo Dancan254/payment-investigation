@@ -1,0 +1,22 @@
+{
+  "httpStatuses": {
+    "openApi": 200,
+    "unauthorized": 401,
+    "accountA": 200,
+    "crossTenantAccount": 404,
+    "accountB": 200,
+    "investigation": 201,
+    "providerUnavailable": 503,
+    "caseCreated": 201,
+    "caseReplay": 200,
+    "caseConflict": 409,
+    "caseLookup": 200,
+    "crossTenantCase": 404,
+    "casePage": 200
+  },
+  "outcome": "APPLIED",
+  "caseType": "REVIEW",
+  "notificationStatus": "SENT",
+  "idempotentReplaySameCase": true,
+  "openApiPathCount": 5
+}
